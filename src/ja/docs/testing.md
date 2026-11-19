@@ -57,8 +57,8 @@ make wasm-test
 
 ```bash
 make python-test
-# Rye 環境を準備済みで pytest だけ実行する場合:
-(cd bindings/python && rye run pytest -q)
+# pytest だけ実行する場合（初回は uv がロック済みの環境を同期します）:
+(cd bindings/python && uv run --locked pytest -q)
 ```
 
 `make python-test` はバインディングと辞書をビルドし、Ruff と mypy も実行します。
@@ -254,17 +254,20 @@ ctest --test-dir build --output-on-failure
 
 ## CI
 
-ドキュメントだけの変更を除き、GitHub Actions は `main` と `develop` への push、および `main` 向け pull request で動きます。ワークフローには 7 つのジョブがあり、`python-binding` だけは `develop` への直接 push ではスキップされます。
+GitHub Actions は `main` と `develop` への push、および `main` と `develop` 向けの pull request で動きます。Markdown、`docs/`、`LICENSE` だけを変更した場合は起動しません。`develop` 向けの pull request で動くのは `lint`、`guardrails`、`build-and-test` だけです。
 
-| ジョブ | 内容 |
-|--------|------|
-| `lint` | WASM の lint、MCP サーバーとリポジトリ内 Python スクリプトの Ruff 検査 |
-| `guardrails` | 生成ファイル、列挙値ミラー、基準テスト、複合語、バージョン整合性の検査 |
-| `mcp-tests` | MeCab + IPADIC を使う MCP／基準テストと期待値同期 |
-| `sanitizers` | ネイティブの ASan・LSan・UBSan 検査 |
-| `manylinux-toolchain` | サポート対象で最古の manylinux ツールチェーンによる共有コアのコンパイル |
-| `build-and-test` | カバレッジ付きネイティブテストとサンプル、WASM ビルド・サイズ・テスト、バインディング間整合性 |
-| `python-binding` | Python バインディングの `ruff check` / `ruff format --check`、`mypy`、`pytest` |
+| ジョブ | 実行条件 | 内容 |
+|--------|----------|------|
+| `lint` | すべてのイベント | WASM バインディングの Biome、MCP サーバーとリポジトリ内スクリプトの Ruff |
+| `guardrails` | すべてのイベント | コードのガードレール、WASM コアの純粋性、基準テストの上書き、バインディングのラベル表、コアデータの基準ミラー、バージョンミラーの検査 |
+| `mcp-tests` | `develop` 向け pull request 以外 | MCP サーバーのテストと、保存済みテスト期待値が再導出結果と一致すること |
+| `sanitizers` | `develop` 向け pull request 以外 | ASan・LSan・UBSan 下でのネイティブテスト |
+| `native-nodebug` | `develop` 向け pull request 以外 | デバッグ機能を外してビルドしたネイティブテスト |
+| `score-parity` | `develop` 向け pull request 以外 | デバッグビルドと配布ビルドで、トークン化テスト入力の全形態素のスコアが一致すること |
+| `cmake-configurations` | `develop` 向け pull request 以外 | サポート対象の各 CMake ビルド・インストール構成 |
+| `manylinux-toolchain` | `main` への push と pull request | サポート対象で最古のツールチェーンによる wheel のビルドとテスト |
+| `build-and-test` | すべてのイベント | カバレッジ付きネイティブテスト、サンプルとインストール済みパッケージの利用側テスト、WASM ビルド・サイズ・テスト、ネイティブ／Python／WASM の整合性 |
+| `python-binding` | `main` への push と pull request | Python バインディングの `ruff check` / `ruff format --check`、`mypy`、`pytest`、Python サンプル |
 
 `make consumer-smoke` は `build-and-test` で実行されます。`make format-check`（C++ の clang-format を含む）はローカル検証用で、CI には組み込まれていません。
 
@@ -272,7 +275,7 @@ ctest --test-dir build --output-on-failure
 
 | ターゲット | 説明 |
 |-----------|------|
-| `make test` | ネイティブ、MCP、Python、WASM、サンプル、利用側スモークテスト、バインディング整合性、ガードレールを検査 |
+| `make test` | ネイティブ（デバッグ機能あり・なし）、MCP、基準同期、Python、WASM、サンプル、利用側スモークテスト、CMake 構成、バインディング整合性、ガードレールを検査 |
 | `make build` | プロジェクトをビルド |
 | `make dict` | プロジェクトをビルド後、辞書をコンパイル |
 | `make wasm-test` | WASM ビルド + WASM テスト実行 |

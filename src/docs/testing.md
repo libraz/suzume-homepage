@@ -57,8 +57,8 @@ make wasm-test
 
 ```bash
 make python-test
-# Run pytest only after the Rye environment is provisioned:
-(cd bindings/python && rye run pytest -q)
+# Run pytest only (uv syncs the locked environment on first use):
+(cd bindings/python && uv run --locked pytest -q)
 ```
 
 `make python-test` also builds the binding and dictionaries, then runs Ruff and mypy.
@@ -254,17 +254,20 @@ ctest --test-dir build --output-on-failure
 
 ## CI
 
-For changes outside the documentation-only ignore paths, GitHub Actions runs on pushes to `main` and `develop`, and on pull requests targeting `main`. The workflow defines seven jobs; `python-binding` is skipped only for a direct push to `develop`.
+GitHub Actions runs on pushes to `main` and `develop`, and on pull requests to `main` and `develop`. Changes that touch only Markdown, `docs/` or `LICENSE` do not start the workflow. A pull request to `develop` runs only `lint`, `guardrails` and `build-and-test`.
 
-| Job | What it checks |
-|-----|-----------------|
-| `lint` | WASM lint plus Ruff checks for the MCP server and repository Python scripts |
-| `guardrails` | Generated-file, mirrored-enum, oracle, compound, and version-consistency checks |
-| `mcp-tests` | MCP/oracle tests against MeCab + IPADIC and golden-expectation synchronization |
-| `sanitizers` | Native ASan, LSan, and UBSan checks |
-| `manylinux-toolchain` | Compile the shared core with the oldest supported manylinux toolchain |
-| `build-and-test` | Native tests and examples with coverage, WASM build/size/tests, and binding parity |
-| `python-binding` | `ruff check` / `ruff format --check`, `mypy`, and `pytest` for the Python binding |
+| Job | Runs on | What it checks |
+|-----|---------|-----------------|
+| `lint` | Every event | Biome on the WASM binding; Ruff on the MCP server and repository scripts |
+| `guardrails` | Every event | Code guardrail ratchet, WASM-core purity, oracle overrides, binding label tables, oracle mirrors of core data, and version mirrors |
+| `mcp-tests` | Every event except pull requests to `develop` | MCP server tests and that stored test expectations match a fresh derivation |
+| `sanitizers` | Every event except pull requests to `develop` | Native tests under ASan, LSan, and UBSan |
+| `native-nodebug` | Every event except pull requests to `develop` | Native tests with the debug features compiled out |
+| `score-parity` | Every event except pull requests to `develop` | The debug build and the shipped build give every morpheme of the tokenization test inputs the same score |
+| `cmake-configurations` | Every event except pull requests to `develop` | Each supported CMake build and install configuration |
+| `manylinux-toolchain` | Pushes and pull requests to `main` | Building and testing the wheel with the oldest supported toolchain |
+| `build-and-test` | Every event | Native tests with coverage, examples and installed-package consumers, WASM build/size/tests, and native/Python/WASM parity |
+| `python-binding` | Pushes and pull requests to `main` | `ruff check` / `ruff format --check`, `mypy`, `pytest`, and the Python example |
 
 `make consumer-smoke` runs in `build-and-test`. `make format-check` (including C++ clang-format) remains a local verification target and is not wired into CI.
 
@@ -272,7 +275,7 @@ For changes outside the documentation-only ignore paths, GitHub Actions runs on 
 
 | Target | Description |
 |--------|-------------|
-| `make test` | Run native, MCP, Python, WASM, example, consumer, parity, and guardrail checks |
+| `make test` | Run native (with and without debug features), MCP, oracle-sync, Python, WASM, example, consumer, CMake-configuration, parity, and guardrail checks |
 | `make build` | Build the project |
 | `make dict` | Build the project, then compile dictionaries |
 | `make wasm-test` | Build WASM + run WASM tests |
