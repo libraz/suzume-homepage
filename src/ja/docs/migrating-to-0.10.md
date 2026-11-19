@@ -17,6 +17,7 @@ Suzume 0.10.0 では、すべてのバインディングの公開インターフ
 | 解放後の呼び出しのメッセージとコードがバインディングごとに違う | npm と Python で `Suzume instance has been released`、コード `InvalidInput` に統一 | 同じ状況には同じメッセージとコードを返すため |
 | オプション名やフラグ名の `lemma` と、修飾のない「user dictionary」 | 「base form」と「bundled user dictionary」 | 1 つの概念に 1 つの用語を使うため。原形と、パッケージに同梱された辞書を指す |
 | 「とか」「だの」「やら」は `PART_副`、「で」「だっ」は `AUX_断定`。カタカナや仮名書きの語に続く「屋」「代」は名詞の中に含まれる | `PART_列挙`、`AUX_断定連用` になる。「屋」「代」は `SUFFIX_造語` の別トークンになる。大分類の品詞は変わらない | それぞれ接続の規則が異なるため。新しいラベルを受け入れるか、細分類を問わない箇所では大分類の `pos` で判定する |
+| スコアラーオプションに `unary.particle_prior`、`unary.aux_prior`、`unary.pronoun_prior` を指定できる | キーを削除し、他の未知キーと同じく失敗する。npm と Python は `SuzumeError`（`Parse`、operation は `create`）で `invalid scorer options: Unknown scorer option: unary.particle_prior`。`SUZUME_SCORER_CONFIG` のファイルに含まれていれば、ファイル全体が警告付きで無視される。`SUZUME_SCORER_UNARY_PARTICLE_PRIOR` などは `Unknown scorer environment variable` の警告になる | スコアラーが読んでおらず、指定しても効果がなかったため。削除しても結果は変わらない |
 
 ## npm
 

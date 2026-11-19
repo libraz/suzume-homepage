@@ -17,6 +17,7 @@ Suzume 0.10.0 changes the public interface of every binding at once, and none of
 | Use after release fails with a binding-specific message and code | `Suzume instance has been released` with code `InvalidInput` in npm and Python | One message and one code for one condition |
 | Option and flag names with `lemma` and a bare `user dictionary` | `base form` and `bundled user dictionary` | One term per concept: the base form, and the dictionary that ships with the package |
 | とか, だの and やら are `PART_副`; で and だっ are `AUX_断定`; 屋 and 代 after a katakana host or a kana-spelled word stay inside the noun | `PART_列挙`; `AUX_断定連用`; 屋 and 代 become a separate token with `SUFFIX_造語`. The coarse POS is unchanged | Each class needs its own connection rules. Accept the new labels, or test the coarse `pos` where the subtype does not matter |
+| Scorer options accept `unary.particle_prior`, `unary.aux_prior` and `unary.pronoun_prior` | The keys are removed and fail like any unknown key: npm and Python raise `SuzumeError` (`Parse`, operation `create`) with `invalid scorer options: Unknown scorer option: unary.particle_prior`; a `SUZUME_SCORER_CONFIG` file naming one is ignored as a whole with a warning; `SUZUME_SCORER_UNARY_PARTICLE_PRIOR` and the like draw `Unknown scorer environment variable` | The scorer never read them, so setting them had no effect. Delete them; no result changes |
 
 ## npm
 

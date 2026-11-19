@@ -65,7 +65,7 @@ const customSuzume = await Suzume.create({
   mode: 'normal',
   mergeCompounds: true, // search モードを使わずに名詞複合語を結合
   scorerOptions: {
-    unary: { noun_prior: 0.25 },
+    unary: { user_dict_bonus: -3.0 },
   },
 })
 customSuzume.destroy()
@@ -91,7 +91,7 @@ customSuzume.destroy()
 
 | JSON のパス | キー（既定値） | 制御するもの |
 |-------------|----------------|--------------|
-| `unary` | `noun_prior`（0.0）、`verb_prior`（0.2）、`adj_prior`（0.3）、`adv_prior`（0.2）、`particle_prior`（0.1）、`aux_prior`（0.2）、`pronoun_prior`（0.1）、`user_dict_bonus`（-2.0） | その品詞の全候補に加えるコスト。`user_dict_bonus` はユーザー辞書由来の候補に加えます |
+| `unary` | `user_dict_bonus`（-2.0）、`noun_prior`（0.0）、`verb_prior`（0.2）、`adj_prior`（0.3）、`adv_prior`（0.2） | `user_dict_bonus` はユーザー辞書由来のすべての候補に加えます。prior は品詞全体のコストではありません。語の通常のコストは品詞の分類から決まり、各 prior は一部の結合・分割候補の経路の基本コストにだけ使われます。`noun_prior` は敬称の様の結合、接尾名詞の結合、未知名詞の結合と分割の基本コスト、`verb_prior`、`adj_prior`、`adv_prior` はそれぞれ一つの結合経路に効きます。prior を変えても通常の文の結果は変わりません |
 | `candidates.join` | `compound_verb_bonus`（-0.8）、`verified_v1_bonus`（-0.3）、`verified_noun_bonus`（-0.3） | [結合規則](/ja/docs/glossary#join-rules)の候補への優遇 |
 | `candidates.split` | `alpha_kanji_bonus`（-0.3）、`alpha_katakana_bonus`（-0.3）、`digit_kanji_1_bonus`（-0.2）、`digit_kanji_2_bonus`（-0.2）、`duration_period_bonus`（-0.3）、`digit_kanji_3_penalty`（0.5）、`dict_split_bonus`（-0.5）、`split_base_cost`（1.0）、`noun_verb_split_bonus`（-1.0）、`verified_verb_bonus`（-0.8） | 分割候補のコスト。漢字やカタカナに隣接する英字、数と助数詞、辞書語、名詞＋動詞が対象です |
 | `bigram` | `noun_to_suffix`、`prefix_to_noun`、`prefix_to_verb`、`pron_to_aux`、`verb_to_verb`、`verb_to_noun`、`verb_to_aux`、`adj_to_aux`、`adj_to_verb`、`adj_to_adj`、`part_to_verb`、`part_to_noun`、`aux_to_part`、`aux_to_aux` | ある品詞とその直後の品詞の接続コスト。組み込みの表の値を置き換えます |

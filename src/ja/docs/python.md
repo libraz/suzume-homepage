@@ -79,7 +79,7 @@ with Suzume(
     mode=Mode.NORMAL,
     merge_compounds=True,  # search モードを使わずに名詞複合語を結合
     skip_env_config=True,
-    scorer_options={"unary": {"noun_prior": 0.25}},
+    scorer_options={"unary": {"user_dict_bonus": -3.0}},
 ) as analyzer:
     morphemes = analyzer.analyze("東京スカイツリーの展望台")
 ```
