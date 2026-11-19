@@ -45,7 +45,7 @@ description: "normal・search・split の 3 モードの選び方、複合語の
 |----------------|----------------|--------------|--------------|
 | JavaScript | `Suzume.create({ mode })` | `suzume.mode = ...` | `mergeCompounds` |
 | Python | `Suzume(mode=...)` | `analyzer.mode = ...` | `merge_compounds` |
-| Go | `ExtendedOptions.Mode` | `SetMode()` | `ExtendedOptions.MergeCompounds` |
+| Go | `Options.Mode` | `SetMode()` | `Options.MergeCompounds` |
 | C++ | `Options::mode` | `setMode()` | `Options::merge_compounds` |
 | CLI | `--mode` | — | `--merge-compounds` |
 
@@ -67,14 +67,14 @@ with Suzume(mode=Mode.SEARCH) as analyzer:
     analyzer.mode = "split"
 
 with Suzume(merge_compounds=True) as analyzer:
-    print(analyzer.analyze("取り扱い説明書を読む"))
+    print([m.surface for m in analyzer.analyze("取り扱い説明書を読む")])
 ```
 
 ```go [Go]
-opts := suzume.DefaultExtendedOptions()
+opts := suzume.DefaultOptions()
 opts.Mode = suzume.ModeSearch
 
-s, err := suzume.NewWithExtendedOptions(opts)
+s, err := suzume.NewWithOptions(opts)
 if err != nil {
 	log.Fatal(err)
 }
@@ -88,9 +88,16 @@ if err := s.SetMode(suzume.ModeSplit); err != nil {
 ```cpp [C++]
 suzume::Options options;
 options.mode = suzume::Mode::Search;
-suzume::Tokenizer tokenizer(options);
+auto tokenizer = suzume::Tokenizer::create(options);
+if (!tokenizer) {
+  std::fprintf(stderr, "%s\n", tokenizer.error().message.c_str());
+  return 1;
+}
 
-tokenizer.setMode(suzume::Mode::Split);
+if (auto split = tokenizer->setMode(suzume::Mode::Split); !split) {
+  std::fprintf(stderr, "%s\n", split.error().message.c_str());
+  return 1;
+}
 ```
 
 ```bash [CLI]
@@ -104,7 +111,7 @@ suzume-cli --mode split "API開発と高層ビル群"
 
 :::
 
-Go では `DefaultExtendedOptions()` から始めてください。`ExtendedOptions` のゼロ値は、原形補正と大文字・ヴの保持をすべて無効にします。
+Go では `DefaultOptions()` から始めてください。`Options` のゼロ値は、原形補正と大文字・ヴの保持をすべて無効にします。
 
 ## オフセット {#offsets}
 
@@ -150,7 +157,10 @@ aligned = len(result.normalized_text) == len(text)
 
 ```go [Go]
 text := "𠮷野家で食べた"
-result := s.AnalyzeWithNormalizedText(text)
+result, err := s.AnalyzeWithNormalizedText(text)
+if err != nil {
+	log.Fatal(err)
+}
 runes := []rune(result.NormalizedText)
 
 for _, m := range result.Morphemes {
@@ -176,11 +186,15 @@ std::size_t byteOffset(std::string_view text, std::size_t index) {
   return pos;
 }
 
-const auto result = tokenizer.analyzeWithNormalizedText("𠮷野家で食べた");
-for (const suzume::Morpheme& m : result.morphemes) {
-  const std::size_t begin = byteOffset(result.normalized_text, m.start);
-  const std::size_t end = byteOffset(result.normalized_text, m.end);
-  std::printf("%s\n", result.normalized_text.substr(begin, end - begin).c_str());
+const auto result = tokenizer->analyzeWithNormalizedText("𠮷野家で食べた");
+if (!result) {
+  std::fprintf(stderr, "%s\n", result.error().message.c_str());
+  return 1;
+}
+for (const suzume::Morpheme& m : result->morphemes) {
+  const std::size_t begin = byteOffset(result->normalized_text, m.start);
+  const std::size_t end = byteOffset(result->normalized_text, m.end);
+  std::printf("%s\n", result->normalized_text.substr(begin, end - begin).c_str());
 }
 ```
 
@@ -224,7 +238,7 @@ Suzume はトークン化の前に、入力を一定の文字表記へ書き換�
 | Python | `preserve_case=False` | `preserve_vu=False` |
 | Go | `PreserveCase: false` | `PreserveVu: false` |
 | C++ | `preserve_case = false` | `preserve_vu = false` |
-| CLI | `--lowercase` | `--normalize-vu` |
+| CLI | `--no-preserve-case` | `--no-preserve-vu` |
 
 `preserveSymbols` は正規化の処理ではありません。句読点などの `SYMBOL` トークンを出力に含めるかどうかを決めるだけで、正規化後のテキストにはどちらの場合も残ります。
 

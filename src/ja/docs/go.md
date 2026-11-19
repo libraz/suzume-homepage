@@ -28,7 +28,7 @@ Python ホイールと違いコンパイル済みバイナリは同梱されて�
 ```bash
 git clone https://github.com/libraz/go-suzume.git
 cd go-suzume
-make lib    # Suzume の C++ ソースを取得して libsuzume.a をビルド
+make lib    # Suzume の C++ ソースを取得し、libsuzume.a と辞書をビルド
 make test   # 任意: テストを実行
 ```
 
@@ -39,7 +39,9 @@ go mod edit -replace github.com/libraz/go-suzume=/path/to/go-suzume
 go get github.com/libraz/go-suzume
 ```
 
-ビルド成果物はチェックアウト先に書き込まれるため、書き込み可能なディレクトリに置いてください。Go のモジュールキャッシュは読み取り専用なので、そこにはビルドできません。
+ビルド成果物はチェックアウト先に書き込まれるため、書き込み可能なディレクトリに置いてください。Go のモジュールキャッシュは読み取り専用なので、そこにはビルドできません。 `make lib` は既定でオンラインのコアをすべて使います。共有マシンでは `make JOBS=4 lib` のように並列数を制限してください。
+
+cgo のフラグはパッケージ内に固定されているため、`pkg-config` の設定や `CGO_CFLAGS`／`CGO_LDFLAGS` は不要です。プログラムの起動時に、パッケージのヘッダーが示す C ABI のリビジョンと、`libsuzume.a` のビルド元のリビジョンを比較します。古いライブラリでは `suzume: C ABI mismatch: headers describe revision 2, libsuzume.a provides revision 1; run 'make lib' to rebuild` というメッセージで直ちに panic します。パッケージが必要とするシンボルがないライブラリは、それより早くリンク時に失敗します。どちらの場合も `make lib` をやり直してください。
 
 `make lib` は既存の `csuzume` ソースを再利用し、コアを自動更新しません。特定の Suzume リリースでビルドする場合は、別の Suzume リポジトリで対象のリリースをチェックアウトし、Go のチェックアウトへ同期します。
 
@@ -76,13 +78,28 @@ func main() {
 	}
 	defer s.Close()
 
-	for _, m := range s.Analyze("東京都に住んでいます") {
+	morphemes, err := s.Analyze("東京都に住んでいます")
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, m := range morphemes {
 		fmt.Printf("%s\t%s\t%s\n", m.Surface, m.POS, m.BaseForm)
 	}
 }
 ```
 
-`Analyze()` は `[]Morpheme` スライスを返します。入力からトークンが得られない場合も、呼び出しが失敗した場合も `nil` になり、戻り値だけでは区別できません。`LastError()` も確実な判定には使えません。ネイティブの診断は現在の OS スレッドに属し、値を読む前に Go ランタイムがゴルーチンを別スレッドへ移す可能性があるためです。`Close()` は何度呼んでも安全で、ファイナライザによる解放も予備として用意されていますが、明示的に `defer` するのが想定された使い方です。
+出力:
+
+```text
+東京都	NOUN	東京都
+に	PARTICLE	に
+住ん	VERB	住む
+で	PARTICLE	で
+い	AUX	いる
+ます	AUX	ます
+```
+
+`Analyze()` は `[]Morpheme` スライスと `error` を返します。失敗しうるメソッドはすべて `error` を返します（[エラー](#errors) を参照）。`Close()` は何度呼んでも安全で、ファイナライザによる解放も予備として用意されていますが、明示的に `defer` するのが想定された使い方です。
 
 インスタンスはネイティブ側の可変状態を保持しており、並行呼び出しには安全ではありません。ゴルーチンごとに 1 インスタンスを使うか、アクセスを直列化してください。別々のインスタンスは並行に動作でき、作成コストも小さいです。
 
@@ -92,40 +109,40 @@ func main() {
 
 ## 解析モード
 
-`NewWithExtendedOptions()` を使うと、分割モード・[原形](/ja/docs/glossary#lemma)補正・[複合語](/ja/docs/glossary#compound)結合まで含めて制御できます。`ExtendedOptions` のゼロ値はライブラリの既定値と一致しないため、`DefaultExtendedOptions()` を起点にしてください（[ゼロ値](#zero-values) を参照）。
+`NewWithOptions()` は `Options` を受け取り、分割モード・[原形](/ja/docs/glossary#lemma)補正・[複合語](/ja/docs/glossary#compound)結合・正規化を制御します。`Options` のゼロ値はライブラリの既定値と一致しないため、`DefaultOptions()` を起点にしてください（[ゼロ値](#zero-values) を参照）。
 
 ```go
-opts := suzume.DefaultExtendedOptions()
+opts := suzume.DefaultOptions()
 opts.Mode = suzume.ModeSearch // 検索向けに分割し、名詞複合語を結合
 opts.MergeCompounds = true
 
-s, err := suzume.NewWithExtendedOptions(opts)
+s, err := suzume.NewWithOptions(opts)
 if err != nil {
 	log.Fatal(err)
 }
 defer s.Close()
 ```
 
-指定できるモードは `ModeNormal`（既定）、`ModeSearch`、`ModeSplit` です。各モードが分割に与える影響は [解析モード](/ja/docs/api) を参照してください。
+指定できるモードは `ModeNormal`（既定）、`ModeSearch`、`ModeSplit` です。各モードが分割に与える影響は [解析モード](/ja/docs/analysis-modes) を参照してください。
 
-`ExtendedOptions` のフィールドと既定値は次のとおりです。
+`Options` のフィールドと既定値は次のとおりです。
 
 | フィールド | 型 | 既定値 | 説明 |
 |-----------|-----|-------|------|
 | `PreserveVu` | `bool` | `true` | ヴの異体表記を保持 |
 | `PreserveCase` | `bool` | `true` | ASCII 英字の大文字・小文字を保持 |
-| `PreserveSymbols` | `bool` | `false` | 句読点系の `SYMBOL` トークンを保持 |
+| `PreserveSymbols` | `bool` | `false` | 句読点系の `SYMBOL` トークンを保持。内容を持つ記号と絵文字は設定にかかわらず `OTHER` として残る |
 | `Mode` | `AnalysisMode` | `ModeNormal` | `ModeNormal`、`ModeSearch`、`ModeSplit` のいずれかを選択 |
 | `Lemmatize` | `bool` | `true` | [原形](/ja/docs/glossary#lemma)補正を適用 |
 | `MergeCompounds` | `bool` | `false` | 連続する名詞複合語を結合 |
-| `SkipUserDictionary` | `bool` | `false` | 同梱ユーザー辞書の自動読み込みを省略 |
+| `SkipBundledUserDictionary` | `bool` | `false` | 同梱ユーザー辞書の自動読み込みだけを省略。`LoadUserDictionary()` で読み込んだ辞書には影響しない |
 | `SkipCoreDictionary` | `bool` | `false` | 同梱コア辞書の自動読み込みを省略 |
 | `ReportScorerConfig` | `bool` | `false` | スコアラー設定の診断を `DictionaryWarnings()` に追加 |
 | `SkipEnvConfig` | `bool` | `false` | スコアラー設定用の環境変数を無視 |
-| `ScorerOptionsJSON` | `string` | 空文字列 | 環境設定の後に適用する JSON スコアラー上書き |
+| `ScorerOptions` | `string` | 空文字列 | 環境設定の後に適用する、スコアラー上書き用の JSON テキスト |
 | `DataDirectory` | `string` | 空文字列 | このディレクトリだけから辞書を読み込み |
 
-`ScorerOptionsJSON` には有効な JSON を指定してください。無効な値を指定すると `NewWithExtendedOptions()` は `ErrorCodeParse` を持つ `*suzume.Error` を返します。`SkipEnvConfig` は環境設定を無効にしますが、`ScorerOptionsJSON` は無効にしません。
+`ScorerOptions` には有効な JSON を指定してください。無効な値を指定すると `NewWithOptions()` は `ErrorCodeParse` を持つ `*suzume.Error` を返します。`SkipEnvConfig` は環境設定を無効にしますが、`ScorerOptions` は無効にしません。
 
 コア辞書と同梱ユーザー辞書は、次の表のとおり 1 か所から読み込まれます。
 
@@ -135,7 +152,7 @@ defer s.Close()
 | 空 | 起動前に設定済み | `SUZUME_DATA_DIR` |
 | 空 | 未設定 | 内蔵コピー（パッケージの init 時にキャッシュディレクトリへ展開） |
 
-`Mode()` は現在のモードを返します。`SetMode()` は辞書を読み直さずにモードを変更します。クローズ済みのインスタンスでは通常の Go エラー、無効なモードでは `ErrorCodeInvalidInput` を持つ `*suzume.Error` を返します。`Close()` の後の `Mode()` は `ModeInvalid` を返します。
+`Mode()` は現在のモードを返します。`SetMode()` は辞書を読み直さずにモードを変更し、3 つ以外のモードには `ErrorCodeInvalidInput` を持つ `*suzume.Error` を返します。`Close()` の後の `Mode()` は `ModeInvalid` を返します。
 
 ```go
 s, err := suzume.New()
@@ -147,10 +164,8 @@ defer s.Close()
 if err := s.SetMode(suzume.ModeSplit); err != nil {
 	log.Fatal(err)
 }
-fmt.Println(s.Mode())
+fmt.Println(s.Mode() == suzume.ModeSplit) // true
 ```
-
-正規化だけを調整したい場合は `NewWithOptions(Options)` が使えます。`PreserveVu`、`PreserveCase`、`PreserveSymbols` の 3 つのトグルだけを受け取り、モードと原形補正はライブラリの既定値のままにします。`PreserveSymbols` が制御するのは句読点などの `SYMBOL` トークンで、内容を持つ記号と絵文字は設定にかかわらず `OTHER` として残ります。
 
 ### ゼロ値 {#zero-values}
 
@@ -158,21 +173,51 @@ fmt.Println(s.Mode())
 
 | 構造体 | ゼロ値の影響 | 起点にするもの |
 |--------|-------------|---------------|
-| `Options` | `NewWithOptions(Options{})` は `PreserveVu` と `PreserveCase` を `false` にし、ヴと ASCII 大文字小文字の保持が無効になります。3 つのトグルすべてを明示的に設定してください | 3 つのフィールドをすべて設定したリテラル |
-| `ExtendedOptions` | 原形補正とヴ・大文字小文字の保持が無効になる | `DefaultExtendedOptions()` |
-| `TagOptions` | すべての除外フィルターが無効になる | `DefaultTagOptions()` |
+| `Options` | `PreserveVu`、`PreserveCase`、`Lemmatize` が無効になる | `DefaultOptions()` |
+| `TagOptions` | すべての除外フィルターが無効になり、`UseBaseForm` も `false` になる | `DefaultTagOptions()` |
+
+たとえば `NewWithOptions(suzume.Options{})` は ASCII を小文字にし、ヴを畳み込みます。
+
+```go
+s, err := suzume.NewWithOptions(suzume.Options{})
+if err != nil {
+	log.Fatal(err)
+}
+defer s.Close()
+
+morphemes, _ := s.Analyze("ＧｉｔＨｕｂでヴァイオリンを食べた")
+for _, m := range morphemes {
+	fmt.Print(m.Surface, " ")
+}
+// github で バイオリン を 食べ た
+```
+
+`New()` と `NewWithOptions(suzume.DefaultOptions())` では `GitHub` と `ヴァイオリン` が表記のまま残ります。
+
+`Options.Mode` はネイティブ呼び出しの前に検査されます。3 つのモード定数以外の値を渡すと、`NewWithOptions()` は `ErrorCodeInvalidInput`、`Op` が `create`、メッセージが `invalid mode: 99 (expected one of: normal, search, split)` のエラーで失敗します。
 
 ## 正規化後テキストとオフセット
 
-`AnalyzeWithNormalizedText()` は `AnalysisResult` を返します。`NormalizedText` と `Morphemes` を持ち、各 `Start`／`End` は `NormalizedText` 上のオフセットです。オフセットは Unicode コードポイント単位なので、正規化後文字列を `[]rune` に変換してから切り出してください。このメソッドにエラー戻り値はなく、クローズ済みインスタンスやネイティブ解析の失敗では `Analyze()` と同じ曖昧さを持つゼロ値の `AnalysisResult` が返ります。
+`AnalyzeWithNormalizedText()` は `AnalysisResult` を返します。`NormalizedText` と `Morphemes` を持ち、各 `Start`／`End` は `NormalizedText` 上のオフセットです。オフセットは Unicode コードポイント単位で `End` は終端を含まないため、正規化後文字列を `[]rune` に変換してから切り出してください。
 
 ```go
-result := s.AnalyzeWithNormalizedText("ＡＢＣを検索")
+result, err := s.AnalyzeWithNormalizedText("ＡＢＣを検索")
+if err != nil {
+	log.Fatal(err)
+}
 runes := []rune(result.NormalizedText)
 for _, m := range result.Morphemes {
 	fmt.Println(string(runes[m.Start:m.End]))
 }
 ```
+
+```text
+ABC
+を
+検索
+```
+
+オフセットが元の入力にも対応する条件は [解析モード](/ja/docs/analysis-modes#offsets) を参照してください。
 
 ## Morpheme のフィールド {#morpheme-fields}
 
@@ -184,18 +229,18 @@ for _, m := range result.Morphemes {
 | `POS` | `string` | 英語の品詞（大文字、例: `NOUN`） |
 | `BaseForm` | `string` | [原形](/ja/docs/glossary#lemma) |
 | `POSJa` | `string` | 日本語の品詞（例: 名詞） |
-| `ConjType` | `string` | [活用型](/ja/docs/glossary#conjugation-type)。`IsConjugatable` が true でも空文字列の場合あり |
-| `ConjForm` | `string` | [活用形](/ja/docs/glossary#conjugation-form)。`IsConjugatable` が true の場合に意味を持つ |
+| `ConjType` | `string` | [活用型](/ja/docs/glossary#conjugation-type)。`IsConjugatable` が true でなければ空文字列で、true でも空の場合あり |
+| `ConjForm` | `string` | [活用形](/ja/docs/glossary#conjugation-form)。`IsConjugatable` が true でなければ空文字列 |
 | `ExtendedPOS` | `string` | 安定した[拡張品詞](/ja/docs/glossary#extended-pos)コード（例: `VERB_連用`） |
-| `Start` | `int` | 正規化後テキストにおける開始 Unicode コードポイントオフセット |
-| `End` | `int` | 正規化後テキストにおける終了 Unicode コードポイントオフセット |
+| `Start` | `int` | 正規化後テキストにおける開始オフセット（Unicode コードポイント単位） |
+| `End` | `int` | 正規化後テキストにおける終了オフセット（Unicode コードポイント単位、終端を含まない） |
 | `IsUserDict` | `bool` | ユーザー辞書にマッチした場合 true |
 | `IsFormalNoun` | `bool` | こと・ものなどの[形式名詞](/ja/docs/glossary#formal-noun)で true |
 | `IsLowInfo` | `bool` | タグ生成向けに[低情報量](/ja/docs/glossary#low-info)と判定された場合 true |
 | `IsUnknown` | `bool` | [未知語](/ja/docs/glossary#unknown-word)候補として生成された場合 true |
 | `IsFromDictionary` | `bool` | いずれかの辞書にマッチした場合 true |
 | `IsConjugatable` | `bool` | 活用フィールドが意味を持つ場合 true |
-| `Score` | `float32` | 解析器が用いる候補スコア・コスト |
+| `Score` | `float32` | 解析器がトークンに付けたコスト。小さいほど尤もらしく、入力が異なる場合は比較できない |
 
 `IsConjugatable` は動詞・形容詞だけでなく助動詞でも true になります。活用可能なトークンでも、該当する活用型がなければ `ConjType` は空文字列です。
 
@@ -206,66 +251,102 @@ for _, m := range result.Morphemes {
 `GenerateTags()` はテキストからキーワードタグを抽出します。既定では内容語（名詞、動詞、形容詞、副詞）を残し、助詞、助動詞、形式名詞、低情報量の語を除外します。
 
 ```go
-for _, t := range s.GenerateTags("東京都の天気予報を確認する") {
+tags, err := s.GenerateTags("東京都の天気予報を確認する")
+if err != nil {
+	log.Fatal(err)
+}
+for _, t := range tags {
 	fmt.Printf("%s (%s)\n", t.Tag, t.POS)
 }
 ```
 
+```text
+東京都 (NOUN)
+天気予報 (NOUN)
+確認 (NOUN)
+する (VERB)
+```
+
 結果はそれぞれ `Tag` 構造体で、`Tag`（キーワードのテキスト）と `POS`（その品詞）の 2 フィールドを持ちます。
 
-`GenerateTagsWithOptions()` は `TagOptions` 構造体を受け取ります。`TagOptions` のゼロ値はすべての除外フィルターが無効になり、ライブラリの既定値と一致しないため、`DefaultTagOptions()` を起点にしてください。`POSFilter` フィールドは `POSNoun`、`POSVerb`、`POSAdjective`、`POSAdverb`、`POSParticle`、`POSAuxiliary` 定数を組み合わせるビットマスクです。名詞ビットには代名詞も含まれ、`0` はすべてのフィルター対象品詞を選びます。その他の品詞は常に除外され、代名詞も `ExcludeLowInfo` で除外される場合があります。
+`GenerateTagsWithOptions()` は `TagOptions` 構造体を受け取ります。`TagOptions` のゼロ値はすべての除外フィルターが無効になり、ライブラリの既定値と一致しないため、`DefaultTagOptions()` を起点にしてください。`POSFilter` フィールドは `POSNoun`（1）、`POSVerb`（2）、`POSAdjective`（4）、`POSAdverb`（8）、`POSParticle`（16）、`POSAuxiliary`（32）定数を組み合わせる `TagPOS` ビットマスクです。`POSNoun` には代名詞も含まれ、`0` はすべてのフィルター対象品詞を選びます。その他の品詞は常に除外されます。指定した品詞は除外フラグが立っていても通るため、`ExcludeParticles` が既定で `true` でも `POSParticle` を指定すれば助詞が残ります。代名詞は `ExcludeLowInfo` で除外される場合があります。
 
 ```go
 opts := suzume.DefaultTagOptions()
 opts.POSFilter = suzume.POSNoun | suzume.POSVerb // 名詞と動詞のみ
 opts.MaxTags = 10                                // 出現順の先頭 10 件のタグのみ残す
 
-tags := s.GenerateTagsWithOptions("美味しいラーメンを食べた", opts)
+tags, err := s.GenerateTagsWithOptions("美味しいラーメンを食べた", opts)
 ```
+
+結果は `[{ラーメン NOUN} {食べる VERB}]` です。`opts.POSFilter = suzume.POSParticle` と `opts.MinLength = 1` を指定すると、`東京の天気を確認する` は `[{の PARTICLE} {を PARTICLE}]` を返します。
 
 残りの `TagOptions` フィールドとライブラリの既定値は次のとおりです。
 
 | フィールド | 型 | 既定値 | 説明 |
 |-----------|-----|-------|------|
-| `POSFilter` | `uint8` | `0` | 対象とする品詞のビットマスク。`0` はすべてのフィルター対象品詞を選び、`POSNoun` には代名詞も含む |
+| `POSFilter` | `TagPOS` | `0` | 対象とする品詞のビットマスク。`0` はすべてのフィルター対象品詞を選び、指定した品詞は除外フラグがあっても通り、`POSNoun` には代名詞も含む |
 | `ExcludeBasic` | `bool` | `false` | 原形がひらがなのみの語を除外 |
-| `UseLemma` | `bool` | `true` | 表層形ではなく原形を使う |
-| `MinLength` | `int` | `2` | タグの最小文字数 |
-| `MaxTags` | `int` | `0` | タグの最大件数（`0` = 無制限） |
-| `ExcludeParticles` | `bool` | `true` | 助詞を除外 |
-| `ExcludeAuxiliaries` | `bool` | `true` | 助動詞を除外 |
+| `UseBaseForm` | `bool` | `true` | 表層形ではなく原形（辞書形）を使う |
+| `MinLength` | `int` | `2` | タグの最小文字数（0 から 4294967295） |
+| `MaxTags` | `int` | `0` | タグの最大件数（`0` = 無制限、0 から 4294967295） |
+| `ExcludeParticles` | `bool` | `true` | `POSFilter` が `POSParticle` を指定しない限り助詞を除外 |
+| `ExcludeAuxiliaries` | `bool` | `true` | `POSFilter` が `POSAuxiliary` を指定しない限り助動詞を除外 |
 | `ExcludeFormalNouns` | `bool` | `true` | こと・ものなどの形式名詞を除外 |
 | `ExcludeLowInfo` | `bool` | `true` | 低情報量の語を除外（代名詞も対象） |
 | `RemoveDuplicates` | `bool` | `true` | 重複するタグを除去 |
 
+オプションはネイティブ呼び出しの前に検査され、失敗はすべて `Op` が `generate_tags` の `ErrorCodeInvalidInput` エラーになります。範囲外の値は丸められず、拒否されます。
+
+```text
+invalid pos_filter: 64 (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)
+invalid min_length: -1 (expected an integer from 0 to 4294967295)
+invalid max_tags: -1 (expected an integer from 0 to 4294967295)
+```
+
+`pos_filter` の検査はマスク全体が対象で、未知のビットが 1 つあるだけで呼び出しは失敗します。
+
 ## ユーザー辞書
 
-`LoadUserDictionary()` で、現行の TSV 形式からカスタム語を[ユーザー辞書](/ja/docs/glossary#user-dictionary)へ実行時に追加できます。従来の 3 列 CSV も受け付けます。
+`LoadUserDictionary()` で、カスタム語を[ユーザー辞書](/ja/docs/glossary#user-dictionary)へ実行時に追加できます。行はタブ区切りで、`surface<TAB>POS[<TAB>conj_type][<TAB>base_form]` の形式です。コスト列、カンマ区切り、従来の TSV レイアウトなどそれ以外の形式は `ErrorCodeParse` のエラーで拒否されます。戻り値は、活用形を展開した後に登録されたエントリ数で、成功時は常に 1 以上です。
 
 ```go
 source := []byte("東京公園\tNOUN\n点検する\tVERB\tSURU\n")
-if err := s.LoadUserDictionary(source); err != nil {
+installed, err := s.LoadUserDictionary(source)
+if err != nil {
 	log.Fatal(err)
 }
+fmt.Println("installed:", installed)
 
-for _, m := range s.Analyze("東京公園を点検する") {
+morphemes, _ := s.Analyze("東京公園を点検する")
+for _, m := range morphemes {
 	fmt.Println(m.Surface, m.POS, m.IsUserDict)
 }
 ```
 
-コンパイル済みのバイナリ `.dic` 辞書は、`LoadBinaryDictionary()` でメモリから読み込めます。
+```text
+installed: 8
+東京公園 NOUN true
+を PARTICLE false
+点検する VERB true
+```
+
+コンパイル済みのバイナリ `.dic` 辞書は、`LoadBinaryDictionary()` でメモリから読み込めます。こちらも登録されたエントリ数を返します。
 
 ```go
 data, err := os.ReadFile("custom.dic")
 if err != nil {
 	log.Fatal(err)
 }
-if err := s.LoadBinaryDictionary(data); err != nil {
+installed, err := s.LoadBinaryDictionary(data)
+if err != nil {
 	log.Fatal(err)
 }
 ```
 
-どちらのメソッドも、読み込みに失敗すると非 nil の `error` を返します。`DictionaryWarnings()` は、インスタンス作成時の自動読み込みと、その後のソース／バイナリ辞書読み込みで発生した警告を返します（ない場合は `nil`）。一部の行だけを受理したソース辞書は、エラーを返さずに警告を追加する場合があります。
+どちらのローダーも、読み込みに失敗すると非 nil の `error` を返し、インスタンスはそれまでの辞書を保ちます。空のデータは拒否され、`LoadUserDictionary()` は `ErrorCodeInvalidInput`、`LoadBinaryDictionary()` は `ErrorCodeDictionaryLoadFailed` で、どちらもメッセージは `Empty dictionary data` です。読み込みは `ClearUserDictionaries()` まで累積されます。
+
+`DictionaryWarnings()` は、インスタンス作成時の自動読み込みと、その後のソース／バイナリ辞書読み込みで発生した警告を返します（ない場合は `nil`）。一部の行だけを受理したソース辞書は、エラーを返さずに警告を追加する場合があります。
 
 ```go
 for _, w := range s.DictionaryWarnings() {
@@ -273,32 +354,31 @@ for _, w := range s.DictionaryWarnings() {
 }
 ```
 
-`LoadUserDictionaryCount()` は、活用形を展開した後に登録されたエントリ数を返します。入力が空、または有効なエントリを含まない場合は、件数 0 とエラーを返します。
-
-```go
-installed, err := s.LoadUserDictionaryCount([]byte("点検する\tVERB\tSURU\n"))
-if err != nil {
-	log.Fatal(err)
-}
-fmt.Println("installed:", installed)
-```
-
-`ClearUserDictionaries()` は呼び出し側が読み込んだ辞書を削除し、同梱ユーザー辞書を残します。クローズ済みのインスタンスではエラーを返します。`HasCoreDictionary()` は同梱コア辞書が読み込まれているかを返します。`Close()` の後、`SkipCoreDictionary` を指定した場合、または辞書が見つからない場合は `false` です。コア辞書がない場合は `DictionaryWarnings()` で通知されますが、解析器は動作します。
+`ClearUserDictionaries()` は呼び出し側が読み込んだ辞書を削除し、同梱ユーザー辞書を残します。`HasCoreDictionary()` は同梱コア辞書が読み込まれているかを返します。`Close()` の後、`SkipCoreDictionary` を指定した場合、または辞書が見つからない場合は `false` です。コア辞書がない場合は `DictionaryWarnings()` で通知されますが、解析器は動作します。
 
 ## エラー
 
-ネイティブ API を呼び出す `New` 系の関数とエラーを返すメソッドは、ネイティブ側の失敗を `*suzume.Error` として保持します。フィールドは 2 つあり、`Code` は下表の安定した `ErrorCode` の値、`Message` は失敗した操作とネイティブ診断を `操作: 診断` の形でつないだ文字列です。クローズ済みハンドルや空入力のチェックは通常の Go エラーを返します。メッセージを解析せず、`errors.As` でネイティブエラーを調べてください。返された型付きエラーにはネイティブ診断が保持されるため、OS スレッドに紐づく `LastError()` の注意点は適用されません。
+パッケージが報告する失敗はすべて `*suzume.Error` です。メッセージを解析せず、`errors.As` で調べてください。フィールドは 3 つあります。
+
+| フィールド | 意味 |
+|-----------|------|
+| `Code` | 下表の安定した `ErrorCode` の値 |
+| `Op` | 失敗した操作。`create`、`analyze`、`generate_tags`、`load_user_dictionary`、`load_binary_dictionary`、`clear_user_dictionaries`、`mode`（`SetMode()` が使用） |
+| `Message` | ネイティブ診断をそのまま（接頭辞なしで）保持した文字列。ライブラリが文言を返さない場合は、ちょうど `<op> failed`（例: `load_user_dictionary failed`） |
+
+`Error()` は `Message` を返します。
 
 | 定数 | 発生する場面 |
 |------|-------------|
-| `ErrorCodeSuccess` | エラーが設定されていない（`LastErrorCode()` のみ） |
+| `ErrorCodeSuccess` | エラーとしては返らない（値 0） |
 | `ErrorCodeInvalidUTF8` | 入力が有効な UTF-8 ではない |
 | `ErrorCodeDictionaryLoadFailed` | 辞書を読み込めなかった |
 | `ErrorCodeFileNotFound` | 必要なファイルが見つからない |
-| `ErrorCodeParse` | ソースや JSON を解析できなかった（無効な `ScorerOptionsJSON` など） |
+| `ErrorCodeParse` | ソースや JSON を解析できなかった（無効な `ScorerOptions` や従来形式の辞書行など） |
 | `ErrorCodeOutOfMemory` | ネイティブ側のメモリ確保に失敗した |
-| `ErrorCodeInvalidInput` | 引数が無効（`SetMode()` に未知のモードを渡した場合など） |
+| `ErrorCodeInvalidInput` | 引数が無効（未知のモードや範囲外のタグオプションなど） |
 | `ErrorCodeInternal` | 想定外の内部エラー |
+| `ErrorCodeUnknown` | ライブラリが、このバインディングの知らないコードを報告した。ライブラリ自身は返さない（値 255） |
 
 ```go
 package main
@@ -318,15 +398,27 @@ func main() {
 	}
 	defer s.Close()
 
-	var nativeErr *suzume.Error
-	if err := s.LoadBinaryDictionary([]byte("not a valid dictionary")); err != nil {
-		if errors.As(err, &nativeErr) {
-			fmt.Println(nativeErr.Code, nativeErr.Message)
-		} else {
-			log.Fatal(err)
-		}
+	_, err = s.LoadBinaryDictionary([]byte("not a valid dictionary"))
+
+	var serr *suzume.Error
+	if errors.As(err, &serr) {
+		fmt.Println(serr.Code, serr.Op, serr.Message)
 	}
 }
+```
+
+```text
+2 load_binary_dictionary Invalid dictionary magic number
+```
+
+### Close 後の呼び出し
+
+`Close()` の後は、エラーを返すメソッドがすべて、`ErrorCodeInvalidInput`、その呼び出しの `Op`、メッセージ `Suzume instance has been released` を持つ `*suzume.Error` を返します。どれも `errors.Is(err, suzume.ErrClosed)` が true になります。解放済みの検査はオプション検証より先に行われます。ゲッターは静かに縮退し、`Mode()` は `ModeInvalid`、`HasCoreDictionary()` は `false`、`DictionaryWarnings()` は `nil` を返します。
+
+```go
+s.Close()
+_, err := s.Analyze("東京")
+fmt.Println(errors.Is(err, suzume.ErrClosed)) // true
 ```
 
 ## API 概要
@@ -336,27 +428,23 @@ func main() {
 | 関数 | 説明 |
 |------|------|
 | `New() (*Suzume, error)` | 既定オプションで解析器を作成 |
-| `NewWithOptions(opts Options) (*Suzume, error)` | 正規化トグルのみ指定して作成 |
-| `NewWithExtendedOptions(opts ExtendedOptions) (*Suzume, error)` | モード・原形補正・複合語結合まで指定して作成 |
-| `DefaultExtendedOptions() ExtendedOptions` | ライブラリ既定値の `ExtendedOptions`。起点として使います |
+| `NewWithOptions(opts Options) (*Suzume, error)` | モード・正規化・原形補正・複合語結合・辞書オプションを指定して作成 |
+| `DefaultOptions() Options` | ライブラリ既定値の `Options`。起点として使います |
 | `DefaultTagOptions() TagOptions` | ライブラリ既定値の `TagOptions`。起点として使います |
 | `Version() string` | ネイティブ Suzume ライブラリのバージョン文字列 |
-| `LastError() string` | 現在の OS スレッドのネイティブ診断。Go から後で失敗原因を確認する用途には向きません |
-| `LastErrorCode() ErrorCode` | 現在の OS スレッドの診断コード。スレッドに関する制約は `LastError()` と同じ |
 
 `*Suzume` のメソッド:
 
 | メソッド | 説明 |
 |---------|------|
-| `Analyze(text string) []Morpheme` | テキストを解析（[Morpheme のフィールド](#morpheme-fields)を参照） |
-| `AnalyzeWithNormalizedText(text string) AnalysisResult` | 正規化後テキストとコードポイントオフセットを返しながら解析 |
-| `GenerateTags(text string) []Tag` | 既定フィルターでキーワード `Tag` を抽出 |
-| `GenerateTagsWithOptions(text string, opts TagOptions) []Tag` | フィルターや件数制限を指定して `Tag` を抽出 |
+| `Analyze(text string) ([]Morpheme, error)` | テキストを解析（[Morpheme のフィールド](#morpheme-fields)を参照） |
+| `AnalyzeWithNormalizedText(text string) (AnalysisResult, error)` | 正規化後テキストとコードポイントオフセットを返しながら解析 |
+| `GenerateTags(text string) ([]Tag, error)` | 既定フィルターでキーワード `Tag` を抽出 |
+| `GenerateTagsWithOptions(text string, opts TagOptions) ([]Tag, error)` | フィルターや件数制限を指定して `Tag` を抽出 |
 | `Mode() AnalysisMode` | 現在のモードを返す。`Close()` 後は `ModeInvalid` |
 | `SetMode(mode AnalysisMode) error` | 辞書を読み直さずにモードを変更 |
-| `LoadUserDictionary(data []byte) error` | TSV または従来 CSV のユーザー辞書を読み込む |
-| `LoadUserDictionaryCount(data []byte) (int, error)` | ソース辞書を読み込み、展開後の登録エントリ数を返す |
-| `LoadBinaryDictionary(data []byte) error` | バイナリ `.dic` 辞書を読み込む |
+| `LoadUserDictionary(data []byte) (int, error)` | タブ区切りのユーザー辞書を読み込み、登録エントリ数を返す |
+| `LoadBinaryDictionary(data []byte) (int, error)` | バイナリ `.dic` 辞書を読み込み、登録エントリ数を返す |
 | `ClearUserDictionaries() error` | 呼び出し側の辞書を削除し、同梱ユーザー辞書を残す |
 | `HasCoreDictionary() bool` | コア辞書が読み込まれているかを返す |
 | `DictionaryWarnings() []string` | 作成時と実行時の辞書読み込み警告 |

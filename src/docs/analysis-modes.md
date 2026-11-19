@@ -45,7 +45,7 @@ The mode is set at creation and can be changed later without reloading the dicti
 |---------|------------------|--------------|------------------|
 | JavaScript | `Suzume.create({ mode })` | `suzume.mode = ...` | `mergeCompounds` |
 | Python | `Suzume(mode=...)` | `analyzer.mode = ...` | `merge_compounds` |
-| Go | `ExtendedOptions.Mode` | `SetMode()` | `ExtendedOptions.MergeCompounds` |
+| Go | `Options.Mode` | `SetMode()` | `Options.MergeCompounds` |
 | C++ | `Options::mode` | `setMode()` | `Options::merge_compounds` |
 | CLI | `--mode` | — | `--merge-compounds` |
 
@@ -67,14 +67,14 @@ with Suzume(mode=Mode.SEARCH) as analyzer:
     analyzer.mode = "split"
 
 with Suzume(merge_compounds=True) as analyzer:
-    print(analyzer.analyze("取り扱い説明書を読む"))
+    print([m.surface for m in analyzer.analyze("取り扱い説明書を読む")])
 ```
 
 ```go [Go]
-opts := suzume.DefaultExtendedOptions()
+opts := suzume.DefaultOptions()
 opts.Mode = suzume.ModeSearch
 
-s, err := suzume.NewWithExtendedOptions(opts)
+s, err := suzume.NewWithOptions(opts)
 if err != nil {
 	log.Fatal(err)
 }
@@ -88,9 +88,16 @@ if err := s.SetMode(suzume.ModeSplit); err != nil {
 ```cpp [C++]
 suzume::Options options;
 options.mode = suzume::Mode::Search;
-suzume::Tokenizer tokenizer(options);
+auto tokenizer = suzume::Tokenizer::create(options);
+if (!tokenizer) {
+  std::fprintf(stderr, "%s\n", tokenizer.error().message.c_str());
+  return 1;
+}
 
-tokenizer.setMode(suzume::Mode::Split);
+if (auto split = tokenizer->setMode(suzume::Mode::Split); !split) {
+  std::fprintf(stderr, "%s\n", split.error().message.c_str());
+  return 1;
+}
 ```
 
 ```bash [CLI]
@@ -104,7 +111,7 @@ suzume-cli --mode split "API開発と高層ビル群"
 
 :::
 
-In Go, start from `DefaultExtendedOptions()`: the zero value of `ExtendedOptions` turns off lemma correction and case/ヴ preservation.
+In Go, start from `DefaultOptions()`: the zero value of `Options` turns off lemma correction and case/ヴ preservation.
 
 ## Offsets {#offsets}
 
@@ -150,7 +157,10 @@ aligned = len(result.normalized_text) == len(text)
 
 ```go [Go]
 text := "𠮷野家で食べた"
-result := s.AnalyzeWithNormalizedText(text)
+result, err := s.AnalyzeWithNormalizedText(text)
+if err != nil {
+	log.Fatal(err)
+}
 runes := []rune(result.NormalizedText)
 
 for _, m := range result.Morphemes {
@@ -176,11 +186,15 @@ std::size_t byteOffset(std::string_view text, std::size_t index) {
   return pos;
 }
 
-const auto result = tokenizer.analyzeWithNormalizedText("𠮷野家で食べた");
-for (const suzume::Morpheme& m : result.morphemes) {
-  const std::size_t begin = byteOffset(result.normalized_text, m.start);
-  const std::size_t end = byteOffset(result.normalized_text, m.end);
-  std::printf("%s\n", result.normalized_text.substr(begin, end - begin).c_str());
+const auto result = tokenizer->analyzeWithNormalizedText("𠮷野家で食べた");
+if (!result) {
+  std::fprintf(stderr, "%s\n", result.error().message.c_str());
+  return 1;
+}
+for (const suzume::Morpheme& m : result->morphemes) {
+  const std::size_t begin = byteOffset(result->normalized_text, m.start);
+  const std::size_t end = byteOffset(result->normalized_text, m.end);
+  std::printf("%s\n", result->normalized_text.substr(begin, end - begin).c_str());
 }
 ```
 
@@ -224,7 +238,7 @@ The two options mean the same thing in every binding:
 | Python | `preserve_case=False` | `preserve_vu=False` |
 | Go | `PreserveCase: false` | `PreserveVu: false` |
 | C++ | `preserve_case = false` | `preserve_vu = false` |
-| CLI | `--lowercase` | `--normalize-vu` |
+| CLI | `--no-preserve-case` | `--no-preserve-vu` |
 
 `preserveSymbols` is not a normalization step. It decides whether punctuation-like `SYMBOL` tokens appear in the output; the normalized text keeps them either way.
 
@@ -236,7 +250,7 @@ Both make text more uniform, but they act on different things.
 |---|---|---|
 | Works on | Characters, before tokenizing | Tokens, after tokenizing |
 | Changes the surface and offsets | Yes | No |
-| Example | `ＧｉｔＨｕｂ` → `GitHub` | `食べ` → lemma `食べる` |
+| Example | `ＧｉｔＨｕｂ` → `GitHub` | `食べ` → base form `食べる` |
 | Result appears in | `surface`, normalized text | `baseForm` (`base_form`, `BaseForm`) |
 | Controlled by | `preserveCase`, `preserveVu` | `lemmatize` (post-analysis lemma correction) |
 
