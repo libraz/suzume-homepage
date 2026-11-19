@@ -41,6 +41,15 @@ bun add @libraz/suzume
 
 パッケージには WASM バイナリと辞書が含まれているため、実行時にほかのファイルは要りません。
 
+バイナリは `@libraz/suzume/wasm` サブパスとしても公開されています。バンドラーがこのファイルを自動で解決しない場合は、URL を import して `wasmPath` に渡します。
+
+```typescript
+import { Suzume } from '@libraz/suzume'
+import wasmUrl from '@libraz/suzume/wasm?url' // Vite
+
+const suzume = await Suzume.create({ wasmPath: wasmUrl })
+```
+
 ## CDN
 
 ビルドステップなしでブラウザから使う場合は、CDN から読み込みます。

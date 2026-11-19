@@ -41,6 +41,15 @@ bun add @libraz/suzume
 
 The package bundles the WASM binary and its dictionaries, so no other files are needed at runtime.
 
+The binary is also exported as the `@libraz/suzume/wasm` subpath. When a bundler does not resolve the asset on its own, import its URL and pass it as `wasmPath`:
+
+```typescript
+import { Suzume } from '@libraz/suzume'
+import wasmUrl from '@libraz/suzume/wasm?url' // Vite
+
+const suzume = await Suzume.create({ wasmPath: wasmUrl })
+```
+
 ## CDN
 
 For browser usage without a build step:
