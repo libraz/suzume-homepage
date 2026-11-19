@@ -94,10 +94,10 @@ suzume-cli test --file tests.tsv -d user.dic
 
 ### データ駆動トークン化テスト（推奨）
 
-`tests/data/tokenization/*.json` の期待値は、基準となる辞書ベースの解析器の正規化パイプラインから生成され、`universal_tokenization_test.cpp` によって自動検出されます。
+`tests/data/tokenization/*.json` の期待値は、[MeCab 期待値生成パイプライン](/ja/docs/mecab-comparison#比較条件)から生成され、`universal_tokenization_test.cpp` によって自動検出されます。
 
 ::: danger 生成フィクスチャを直接編集しない
-`tests/data/tokenization/*.json` と `data/**/*.tsv` はツール管理下にあり、リポジトリのフックが直接書き込みをブロックします。Suzume の現在の出力に合わせるためだけに期待トークンを変更してはいけません。トークナイザーまたは正規化規則を修正し、ツール経由で再生成してください。
+`tests/data/tokenization/*.json` と `data/**/*.tsv` はツール管理下にあり、リポジトリのフックが直接書き込みをブロックします。Suzume の現在の出力に合わせるためだけに期待トークンを変更してはいけません。トークナイザーまたはパイプラインの規則を修正し、ツール経由で再生成してください。
 :::
 
 リポジトリの MCP サーバーを設定している場合、不一致は 2 通りの修正のどちらかを経てから登録します。
@@ -106,12 +106,12 @@ suzume-cli test --file tests.tsv -d user.dic
 
 ```text
 test_show(input_text="問題文")
-# トークナイザーの規則を直してリビルドするか、正規化規則を直す
+# トークナイザーの規則を直してリビルドするか、パイプラインの規則を直す
 test_show(input_text="問題文")
 test_add(input_text="問題文", file="verb_example.json")
 ```
 
-正規化規則は `scripts/mcp/src/suzume_mcp/core/` 以下にあります。最新のフローとツール一覧はリポジトリの `CONTRIBUTING.md` と `AGENTS.md` を参照してください。
+パイプラインの規則は `scripts/mcp/src/suzume_mcp/core/` 以下にあります。最新のフローとツール一覧はリポジトリの `CONTRIBUTING.md` と `AGENTS.md` を参照してください。
 
 ::: warning フィクスチャの品詞ラベル
 これらの JSON フィクスチャの `pos` 値は、先頭大文字のリファレンス用体系（`Noun`、`Particle` など）を使います。これはライブラリが返す実行時の `Morpheme.pos` 値とは別のラベル集合で、実行時の値は英大文字（`NOUN`、`PARTICLE` など）です。両者がそのまま一致するとは考えないでください。

@@ -13,13 +13,19 @@ Every instance runs in one of three modes. The mode decides how long [compound](
 
 <DiagramModes />
 
+<ModeCompareDemo />
+
 | Mode | What it does | Typical use |
 |------|--------------|-------------|
-| `normal` (default) | Applies the join rules (mixed-script words, prefix + noun, compound verbs and similar) and leaves consecutive nouns as separate tokens | Display, highlighting, general text processing |
+| `normal` (default) | Applies the [join rules](/docs/glossary#join-rules) and leaves consecutive nouns as separate tokens | Display, highlighting, general text processing |
 | `search` | Everything `normal` does, then merges each run of consecutive nouns into one token | Search-index keys, tag extraction |
 | `split` | Turns off the join rules and noun merging and keeps the finest boundaries | Partial matching, recall-oriented indexing |
 
-`split` only removes boundaries the join rules would have added. It cannot invent boundaries the tokenizer has no evidence for: `東京都庁前` stays one token in all three modes. Register such boundaries in a [user dictionary](/docs/user-dictionary) instead.
+The join rules are candidate generators that offer a longer single token before the best path is chosen. They cover mixed-script words (`Web開発`), compound verbs (`飛び込む`), a noun followed by the destination `行き` (`東京行き`) and similar patterns. `split` skips them and returns `Web` / `開発`, `飛び` / `込む` and `東京` / `行き`. Honorific prefixes are not joined: `お水` is `お` / `水` in every mode.
+
+Consecutive nouns are not a join rule, so whether a run stays whole depends on the candidates. `自然言語処理` is a dictionary entry and `高層建築群` is an unmatched run of kanji, so both stay one token. `高層ビル群` splits into `高層` / `ビル` / `群` because the script changes from kanji to katakana and back. `search` merges those three into `高層ビル群`.
+
+`split` only removes boundaries the join rules would have added. It cannot invent boundaries the tokenizer has no evidence for: `東京都庁前` stays one token in all three modes. [Register such boundaries in a user dictionary](/docs/user-dictionary#splitting-a-compound).
 
 Try the modes on your own text:
 
@@ -228,6 +234,8 @@ Before tokenizing, Suzume rewrites the input into one canonical character form, 
 | ASCII uppercase to lowercase | `ＧｉｔＨｕｂ` → `github` | Only with `preserveCase: false` |
 | ヴ-series to the バ row | `ヴァイオリン` → `バイオリン` | Only with `preserveVu: false` |
 
+<NormalizeDemo />
+
 Hiragana and katakana are not folded into each other, and the ideographic space U+3000 is kept as is.
 
 The two options mean the same thing in every binding:
@@ -252,6 +260,8 @@ Both make text more uniform, but they act on different things.
 | Changes the surface and offsets | Yes | No |
 | Example | `ＧｉｔＨｕｂ` → `GitHub` | `食べ` → base form `食べる` |
 | Result appears in | `surface`, normalized text | `baseForm` (`base_form`, `BaseForm`) |
-| Controlled by | `preserveCase`, `preserveVu` | `lemmatize` (post-analysis lemma correction) |
+| Controlled by | `preserveCase`, `preserveVu` | `lemmatize` (post-analysis base-form correction) |
+
+`lemmatize` (default `true`) replaces each token's source base form with the corrected one. With `lemmatize` off, tokens keep the base form from their dictionary entry or candidate, and POS and conjugation annotations are computed either way. Most base forms are identical either way: `食べている` gives `食べる` for `食べ` in both cases. `蠢いている` differs: the token `蠢い` has the base form `蠢く` with `lemmatize` on and `蠢い` with it off.
 
 See the [glossary](/docs/glossary#normalization) for a one-line definition and the [JavaScript API reference](/docs/api) for the full option list.

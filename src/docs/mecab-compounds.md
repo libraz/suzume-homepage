@@ -29,7 +29,7 @@ An unregistered kanji run with no dictionary or grammatical evidence for an inte
 
 <Why>
 
-Without a full dictionary, Suzume cannot determine where to split kanji compounds. Merging is the safer choice — an over-merged token still captures the correct text span. User dictionaries can be used to define specific split points.
+Without a full dictionary, Suzume cannot determine where to split kanji compounds. Merging is the safer choice — an over-merged token still captures the correct text span. A [user dictionary](/docs/user-dictionary#splitting-a-compound) defines specific split points.
 
 </Why>
 

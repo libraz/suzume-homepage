@@ -37,7 +37,7 @@ These checks use separate implementations and measurement conditions; compare re
 
 ## Boundary agreement on a fixture subset
 
-The script scores cases under `tests/data/tokenization` whose expected surfaces reassemble to the raw single-line input. It invokes the native CLI with its default dictionary loading. The full `universal_tokenization_test` suite uses `skip_user_dictionary=true`, while this script skips cases whose input would be normalized or contains a newline. Treat the result as a regression measure on the same test data used to fix the tokenizer, for this script's subset only, not as full-suite health.
+The script scores cases under `tests/data/tokenization` whose expected surfaces reassemble to the raw single-line input. It invokes the native CLI with its default dictionary loading. The full `universal_tokenization_test` suite sets `skip_bundled_user_dictionary=true`, so the bundled `user.dic` is not loaded, while this script skips cases whose input would be normalized or contains a newline. Treat the result as a regression measure on the same test data used to fix the tokenizer, for this script's subset only, not as full-suite health.
 
 Suzume is not measured by agreement with MeCab, since the two do not aim to produce interchangeable output — see [Differences from MeCab](/docs/mecab-comparison).
 

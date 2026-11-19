@@ -37,7 +37,7 @@ suzume-cli test benchmark --iterations=500 --samples=5 --warmup=1
 
 ## テストデータの一部に対する境界一致
 
-`tests/data/tokenization` のうち、期待される表層形を連結すると元の 1 行入力に戻るケースをスクリプトで採点します。ネイティブ CLI は既定の辞書読み込みで実行します。完全な `universal_tokenization_test` スイートは `skip_user_dictionary=true` を使いますが、このスクリプトは入力が正規化されるケースや改行を含むケースを除外します。したがって、ここでの数値は、このスクリプトの対象範囲について、修正に使ったテストデータ内での回帰指標です。スイート全体の健全性は表しません。
+`tests/data/tokenization` のうち、期待される表層形を連結すると元の 1 行入力に戻るケースをスクリプトで採点します。ネイティブ CLI は既定の辞書読み込みで実行します。完全な `universal_tokenization_test` スイートは `skip_bundled_user_dictionary=true` を指定して同梱の `user.dic` を読み込まずに実行しますが、このスクリプトは入力が正規化されるケースや改行を含むケースを除外します。したがって、ここでの数値は、このスクリプトの対象範囲について、修正に使ったテストデータ内での回帰指標です。スイート全体の健全性は表しません。
 
 Suzume は MeCab との一致率では評価しません。両者は交換可能な出力を目指していないためです（[MeCab との違い](/ja/docs/mecab-comparison)）。
 

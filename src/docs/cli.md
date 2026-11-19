@@ -110,7 +110,7 @@ The `-f, --format` flag selects the output shape. The default is `tsv`. TAB form
 | `tags` | Content-word `tag` TAB `POS` pairs (see [Tag Extraction](#tag-extraction)) |
 | `json` | Structured JSON with analysis and debugging fields |
 | `tsv` | Default. `surface` TAB `POS` TAB `base_form` TAB `start` TAB `end` |
-| `chasen` | ChaSen-like format (Japanese POS names + conjugation info; the conjugation columns are filled only for tokens that have them and are `*` otherwise) |
+| `chasen` | ChaSen-like format (Japanese POS names + conjugation info; the conjugation type and form columns hold a value only when the token has one, which only `VERB`, `ADJ` and `AUX` tokens can (`美しい` has a form but no type), and are `*` otherwise) |
 
 ```bash
 # Default (tsv): surface TAB pos TAB base_form TAB start TAB end
@@ -161,9 +161,9 @@ suzume-cli -m split "API開発と高層ビル群"
 | `-f, --format FMT` | Output format: `tsv` (default), `json`, `chasen`, `tags` |
 | `-m, --mode MODE` | Analysis mode: `normal`, `search`, `split` |
 | `-d, --dictionary PATH` | Load user dictionary (can specify multiple) |
-| `--no-lemmatize` | Disable post-analysis base-form correction; source dictionary base forms and conjugation/POS annotations remain |
+| `--no-lemmatize` | Keep source base forms instead of correcting them after analysis; POS and conjugation annotations are unchanged ([details](/docs/analysis-modes#normalization-vs-lemma)) |
 | `--merge-compounds` | Merge consecutive noun compounds (off by default) |
-| `--no-preserve-vu` | Normalize ヴ to ビ and similar (default: preserve) |
+| `--no-preserve-vu` | Fold the ヴ series to the バ row (`ヴァイオリン` → `バイオリン`); the default keeps it |
 | `--no-preserve-case` | Convert ASCII to lowercase (default: preserve) |
 | `--preserve-symbols` | Keep punctuation-like `SYMBOL` tokens (default: remove); content symbols and emoji remain `OTHER` either way |
 | `--skip-bundled-user-dictionary` | Skip the bundled `user.dic`; dictionaries passed with `-d` still load |
@@ -182,10 +182,10 @@ An option that takes a value never consumes a following argument that starts wit
 
 | Variable | Effect |
 |----------|--------|
-| `SUZUME_DATA_DIR` | Data root. `analyze` looks for `core.dic` and `user.dic` here first, then in `~/.suzume`, the install data directory (`<prefix>/share/suzume`), `/usr/local/share/suzume`, `/usr/share/suzume`, and `./data`, and loads each file from the first directory that has it (on Windows, `%USERPROFILE%\.suzume` and `%ProgramData%\suzume` replace the home and system paths). `dict lookup` reads `core/*.tsv` and `user/*.tsv` under this root instead of `./data` |
+| `SUZUME_DATA_DIR` | Data root. `analyze` looks for `core.dic` and `user.dic` here first, then in `~/.suzume`, the install data directory (`<prefix>/share/suzume`), `/usr/local/share/suzume`, `/usr/share/suzume`, and `./data`, and loads each file from the first directory that has it (on Windows, `%USERPROFILE%\.suzume` and `%ProgramData%\suzume` replace the home and system paths). `dict lookup` reads `core/*.tsv` and `user/*.tsv` under this root instead of `./data`. [Dictionary Layers](/docs/user-dictionary#dictionary-layers) compares the other bindings |
 | `SUZUME_DEBUG` | Debug log level written to stderr: `1` basic, `2` detailed, `3` trace. `--debug` sets level `1`. Effective only in builds with `ENABLE_DEBUG_LOG` (on by default for native builds) |
 | `SUZUME_SCORER_CONFIG` | Path to a JSON file of scorer-option overrides |
-| `SUZUME_SCORER_{SECTION}_{KEY}` | Overrides one scorer option. `SECTION` is `JOIN`, `SPLIT`, `UNARY`, `BIGRAM`, `VERB`, or `INFL`; `KEY` is the option field name |
+| `SUZUME_SCORER_{SECTION}_{KEY}` | Overrides one scorer option. `SECTION` is `JOIN`, `SPLIT`, `UNARY`, `BIGRAM`, `VERB`, or `INFL`; `KEY` is the option field name; the [keys](/docs/api#scorer-options) are shared with the other bindings |
 
 <DiagramScorerConfig />
 
@@ -253,7 +253,8 @@ suzume-cli --skip-core-dictionary "ChatGPTを使う"
 suzume-cli --merge-compounds "東京都新宿区"
 
 # Analyze without base-form correction
-suzume-cli --no-lemmatize "食べている"
+suzume-cli --no-lemmatize "蠢いている"
+# 蠢い    VERB    蠢い    0    2   (first token; with correction the base form is 蠢く)
 
 # Normalize ヴ
 suzume-cli --no-preserve-vu "ヴァイオリン"
@@ -286,7 +287,7 @@ suzume-cli dict validate user.tsv
 # Show dictionary info
 suzume-cli dict info user.tsv
 
-# Look up a word in built-in L1, core/user TSV sources, and optional paths
+# Look up a word in the built-in entries, core/user TSV sources, and optional paths
 suzume-cli dict lookup すぎる
 
 # Search entries by pattern
@@ -295,6 +296,8 @@ suzume-cli dict search user.tsv "パターン"
 # List entries (non-interactive)
 suzume-cli dict list user.tsv --pos=NOUN --pattern="東京*" --limit=20
 ```
+
+`--filter-trivial` shrinks the compiled file: the tokenizer already rebuilds a run of three or more kanji, or of three or more katakana, from character type alone, so such rows are dropped and `dict compile` reports `filtered N trivial entries (kept M)`. The risk is that a dropped row no longer sets its POS, base form or boundary. With rows `東京`, `都庁`, `前` and `都庁前`, `東京都庁前` analyzes as `東京` / `都庁前` from the full `.dic` but as `東京` / `都庁` / `前` from the filtered one. Rows with two characters, mixed scripts or hiragana are kept. Leave the flag off for a dictionary whose rows exist to override the analysis.
 
 `dict list` also accepts the space form, for example `--pos NOUN --limit 20`. A value that starts with `-` must be written as `--pattern=-x`; `--pattern -x` stops with `missing value for --pattern`.
 
@@ -313,7 +316,7 @@ suzume-cli: error: parse error: Invalid quoting at line 1: unterminated quoted f
 
 `dict compile` prints the same text after `compile error: Failed to parse <file>: `.
 
-`dict lookup` searches the built-in L1 entries, every `*.tsv` under `core/` and `user/` beneath `SUZUME_DATA_DIR` (or the default `data` root), and any additional TSV or `.dic` paths supplied after the word.
+`dict lookup` searches the built-in entries ([L1](/docs/user-dictionary#dictionary-layers)), every `*.tsv` under `core/` and `user/` beneath `SUZUME_DATA_DIR` (or the default `data` root), and any additional TSV or `.dic` paths supplied after the word.
 
 ### Interactive Mode
 
@@ -346,7 +349,7 @@ Interactive commands:
 
 ### Dictionary Layers
 
-The `layer` and `find` commands refer to the built-in, core, and user layers. See [Dictionary Layers](/docs/user-dictionary#dictionary-layers) for what each layer holds and how they combine.
+The `layer` and `find` commands refer to the four layers, L1 to L4, and `layer` accepts 2 (`core.dic`) and 3 (`user.dic`). See [Dictionary Layers](/docs/user-dictionary#dictionary-layers) for what each layer holds and how they combine.
 
 ### TSV Format
 

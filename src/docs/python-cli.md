@@ -44,7 +44,7 @@ Select the format with `-f` or `--format`:
 | `tsv` | Default. `surface` TAB `POS` TAB `base_form` TAB `start` TAB `end` |
 | `tags` | `tag` TAB `POS`, one tag per line |
 | `json` | An object containing `input`, `normalized_text`, and `morphemes` (see [JSON and offsets](#json-and-offsets)) |
-| `chasen` | ChaSen-like fields (`surface`, `*`, `base_form`, Japanese POS, conjugation type, conjugation form) followed by `EOS`. The conjugation columns are filled only for `VERB`, `ADJ`, and `AUX`; they are `*` for every other POS |
+| `chasen` | ChaSen-like fields (`surface`, `*`, `base_form`, Japanese POS, conjugation type, conjugation form) followed by `EOS`. The conjugation type and form columns hold a value only when the token has one, which only `VERB`, `ADJ` and `AUX` tokens can (`美しい` has a form but no type); they are `*` for every other token |
 
 ```bash
 suzume --format json "ＡＢＣを検索"
@@ -59,10 +59,10 @@ Backslashes, tabs, and line breaks inside one-line TAB output are escaped.
 | Option | Description |
 |--------|-------------|
 | `-m, --mode MODE` | Use `normal`, `search`, or `split` segmentation |
-| `--no-preserve-vu` | Do not preserve ヴ variants (normalize them) |
+| `--no-preserve-vu` | Fold the ヴ series to the バ row (`ヴァイオリン` → `バイオリン`); the default keeps it |
 | `--no-preserve-case` | Convert ASCII letters to lowercase |
 | `--preserve-symbols` | Keep punctuation-like `SYMBOL` tokens; content symbols and emoji remain `OTHER` either way |
-| `--no-lemmatize` | Disable post-analysis lemma correction |
+| `--no-lemmatize` | Keep source base forms instead of correcting them after analysis; POS and conjugation annotations are unchanged ([details](/docs/analysis-modes#normalization-vs-lemma)) |
 | `--merge-compounds` | Merge consecutive noun compounds |
 | `--skip-env-config` | Ignore scorer configuration environment variables |
 
@@ -142,7 +142,7 @@ Token `start` and `end` values are Unicode code-point offsets into the [normaliz
 | `extended_pos` | Extended POS code |
 | `start`, `end` | Code-point offsets into `normalized_text` |
 | `is_user_dict`, `is_formal_noun`, `is_low_info`, `is_unknown`, `is_from_dictionary` | Boolean flags, as in the Python `Morpheme` |
-| `score` | Candidate score |
+| `score` | Cost the analyzer assigned to the token; lower is more likely, and values are not comparable across inputs |
 
 Keys appear in the order `surface`, `pos`, `base_form`, `pos_ja`, `conj_type`, `conj_form`, `extended_pos`, `start`, `end`, `is_user_dict`, `is_formal_noun`, `is_low_info`, `is_unknown`, `is_from_dictionary`, `score`.
 

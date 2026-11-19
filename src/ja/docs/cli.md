@@ -110,7 +110,7 @@ echo "東京スカイツリーに行きました" | suzume-cli
 | `tags` | 内容語の `タグ` TAB `品詞` の組（[タグ抽出](#tag-extraction)を参照） |
 | `json` | 解析・デバッグ用フィールドを含む構造化 JSON |
 | `tsv` | 既定。`表層形` TAB `品詞` TAB `原形` TAB `開始位置` TAB `終了位置` |
-| `chasen` | ChaSen 風の形式（日本語の品詞名と活用情報。活用の列は活用情報を持つトークンだけが埋まり、それ以外は `*`） |
+| `chasen` | ChaSen 風の形式（日本語の品詞名と活用情報。活用型と活用形の列は、トークンがその値を持つときだけ値が入ります。値を持てるのは `VERB`、`ADJ`、`AUX` のトークンだけで（`美しい` は活用形だけを持ち、活用型は持ちません）、それ以外は `*` です） |
 
 ```bash
 # 既定（tsv）: 表層形 TAB 品詞 TAB 原形 TAB 開始位置 TAB 終了位置
@@ -161,9 +161,9 @@ suzume-cli -m split "API開発と高層ビル群"
 | `-f, --format FMT` | 出力形式: `tsv`（既定）, `json`, `chasen`, `tags` |
 | `-m, --mode MODE` | 解析モード: `normal`, `search`, `split` |
 | `-d, --dictionary PATH` | ユーザー辞書を読み込み（複数指定可） |
-| `--no-lemmatize` | 解析後の原形補正を無効化。辞書由来の原形と活用・品詞情報は保持 |
+| `--no-lemmatize` | 解析後の原形補正をせず、元の原形のまま残します。品詞と活用情報は変わりません（[詳細](/ja/docs/analysis-modes#normalization-vs-lemma)） |
 | `--merge-compounds` | 連続する名詞複合語を結合（既定は無効） |
-| `--no-preserve-vu` | ヴをビなどに正規化（既定: 保持） |
+| `--no-preserve-vu` | ヴ行をバ行に畳み込みます（`ヴァイオリン` → `バイオリン`）。既定では保持します |
 | `--no-preserve-case` | ASCII を小文字に変換（既定: 保持） |
 | `--preserve-symbols` | 句読点などの `SYMBOL` を出力に保持（既定：除去）。内容を持つ記号と絵文字は設定にかかわらず `OTHER` として保持 |
 | `--skip-bundled-user-dictionary` | 同梱の `user.dic` を読み込まない（`-d` で指定した辞書は読み込まれる） |
@@ -182,10 +182,10 @@ suzume-cli -m split "API開発と高層ビル群"
 
 | 変数 | 効果 |
 |----------|--------|
-| `SUZUME_DATA_DIR` | データルート。`analyze` は `core.dic` と `user.dic` をまずここで探し、続いて `~/.suzume`、インストール先のデータディレクトリ（`<prefix>/share/suzume`）、`/usr/local/share/suzume`、`/usr/share/suzume`、`./data` の順に探して、ファイルごとに最初に見つかったものを読み込みます（Windows ではホームとシステムのパスの代わりに `%USERPROFILE%\.suzume` と `%ProgramData%\suzume` を探します）。`dict lookup` は `./data` の代わりにこのルート配下の `core/*.tsv` と `user/*.tsv` を読みます |
+| `SUZUME_DATA_DIR` | データルート。`analyze` は `core.dic` と `user.dic` をまずここで探し、続いて `~/.suzume`、インストール先のデータディレクトリ（`<prefix>/share/suzume`）、`/usr/local/share/suzume`、`/usr/share/suzume`、`./data` の順に探して、ファイルごとに最初に見つかったものを読み込みます（Windows ではホームとシステムのパスの代わりに `%USERPROFILE%\.suzume` と `%ProgramData%\suzume` を探します）。`dict lookup` は `./data` の代わりにこのルート配下の `core/*.tsv` と `user/*.tsv` を読みます。ほかのバインディングは[辞書レイヤー](/ja/docs/user-dictionary#dictionary-layers)で比較しています |
 | `SUZUME_DEBUG` | stderr に出すデバッグログのレベル。`1` が基本、`2` が詳細、`3` がトレース。`--debug` はレベル `1` を設定します。`ENABLE_DEBUG_LOG` を有効にしたビルドでのみ働きます（ネイティブビルドでは既定で有効） |
 | `SUZUME_SCORER_CONFIG` | スコアラーオプションを上書きする JSON ファイルのパス |
-| `SUZUME_SCORER_{SECTION}_{KEY}` | スコアラーオプションを 1 つ上書きします。`SECTION` は `JOIN`、`SPLIT`、`UNARY`、`BIGRAM`、`VERB`、`INFL` のいずれか、`KEY` はオプションのフィールド名です |
+| `SUZUME_SCORER_{SECTION}_{KEY}` | スコアラーオプションを 1 つ上書きします。`SECTION` は `JOIN`、`SPLIT`、`UNARY`、`BIGRAM`、`VERB`、`INFL` のいずれか、`KEY` はオプションのフィールド名です。[キー](/ja/docs/api#scorer-options)はほかのバインディングと共通です |
 
 <DiagramScorerConfig />
 
@@ -253,7 +253,8 @@ suzume-cli --skip-core-dictionary "ChatGPTを使う"
 suzume-cli --merge-compounds "東京都新宿区"
 
 # 原形補正なしで解析
-suzume-cli --no-lemmatize "食べている"
+suzume-cli --no-lemmatize "蠢いている"
+# 蠢い    VERB    蠢い    0    2   （先頭のトークン。補正ありでは原形が 蠢く）
 
 # ヴの正規化
 suzume-cli --no-preserve-vu "ヴァイオリン"
@@ -286,7 +287,7 @@ suzume-cli dict validate user.tsv
 # 辞書情報を表示
 suzume-cli dict info user.tsv
 
-# 組み込み L1、core/user の TSV ソース、追加パスで単語を検索
+# 組み込みエントリ、core/user の TSV ソース、追加パスで単語を検索
 suzume-cli dict lookup すぎる
 
 # パターンでエントリを検索
@@ -295,6 +296,8 @@ suzume-cli dict search user.tsv "パターン"
 # エントリを一覧表示（非インタラクティブ）
 suzume-cli dict list user.tsv --pos=NOUN --pattern="東京*" --limit=20
 ```
+
+`--filter-trivial` はコンパイル後のファイルを小さくします。漢字 3 文字以上、またはカタカナ 3 文字以上の連続は、トークナイザーが文字種だけで再構成できるため、そうした行は除かれ、`dict compile` は `filtered N trivial entries (kept M)` と報告します。リスクは、除かれた行が品詞、原形、境界を指定しなくなることです。`東京`、`都庁`、`前`、`都庁前` の行がある場合、`東京都庁前` は完全な `.dic` では `東京` / `都庁前` になりますが、フィルター済みの `.dic` では `東京` / `都庁` / `前` になります。2 文字の行、文字種が混在する行、ひらがなの行は残ります。解析結果を上書きするための行を集めた辞書では、このフラグを使わないでください。
 
 `dict list` はスペース区切りの形式も受け付けます（例: `--pos NOUN --limit 20`）。`-` で始まる値は `--pattern=-x` のように書く必要があり、`--pattern -x` は `missing value for --pattern` で止まります。
 
@@ -313,7 +316,7 @@ suzume-cli: error: parse error: Invalid quoting at line 1: unterminated quoted f
 
 `dict compile` は同じ文面を `compile error: Failed to parse <file>: ` の後ろに出力します。
 
-`dict lookup` は、組み込み L1 のエントリ、`SUZUME_DATA_DIR`（未設定時は `data`）配下の `core/` と `user/` にあるすべての `*.tsv`、および単語の後に指定した追加の TSV／`.dic` パスを検索します。
+`dict lookup` は、組み込みのエントリ（[L1](/ja/docs/user-dictionary#dictionary-layers)）、`SUZUME_DATA_DIR`（未設定時は `data`）配下の `core/` と `user/` にあるすべての `*.tsv`、および単語の後に指定した追加の TSV／`.dic` パスを検索します。
 
 ### インタラクティブモード
 
@@ -346,7 +349,7 @@ suzume-cli dict -i user.tsv
 
 ### 辞書レイヤー
 
-`layer` と `find` が指す組み込み・コア・ユーザーの各レイヤーについては、[辞書レイヤー](/ja/docs/user-dictionary#dictionary-layers) を参照してください。
+`layer` と `find` は L1 から L4 の 4 つのレイヤーを指し、`layer` が受け付けるのは 2（`core.dic`）と 3（`user.dic`）です。各レイヤーの内容と組み合わせ方は、[辞書レイヤー](/ja/docs/user-dictionary#dictionary-layers) を参照してください。
 
 ### TSV 形式
 

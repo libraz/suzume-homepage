@@ -13,7 +13,7 @@ All examples use the [comparison baseline](/docs/mecab-comparison#comparison-bas
 
 ### Everyday Hiragana Words
 
-Common words normally written in hiragana are kept intact through pattern rules and the compact L2 dictionary. Rules cover forms such as おととい, ひこうき, みっつ, and calendar compounds such as 翌営業日. Lexical evidence resolves ambiguous all-hiragana nouns whose characters can also be particles or inflectional endings: みず, てがみ, ひらがな, にわ, いりぐち, はにわ, あけぼの, and くだもの.
+Common words normally written in hiragana are kept intact through pattern rules and the compact core dictionary ([L2](/docs/user-dictionary#dictionary-layers)). Rules cover forms such as おととい, ひこうき, みっつ, and calendar compounds such as 翌営業日. Lexical evidence resolves ambiguous all-hiragana nouns whose characters can also be particles or inflectional endings: みず, てがみ, ひらがな, にわ, いりぐち, はにわ, あけぼの, and くだもの.
 
 ### Slang and Modern Words
 

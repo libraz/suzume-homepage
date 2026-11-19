@@ -1,13 +1,13 @@
 ---
 title: "MeCab との違い：トークン境界の比較"
-description: "同じ日本語テキストで Suzume と MeCab の単語境界が分かれる箇所を、結合・分割・正規化のトピック別にまとめた入口です。比較の前提条件も載せています。"
+description: "同じ日本語テキストで Suzume と MeCab の単語境界が分かれる箇所を、結合・分割・表記のトピック別にまとめた入口です。比較の前提条件も載せています。"
 ---
 
 # MeCab との違い
 
 MeCab と Suzume は、語の境界と品詞の付け方が異なります。まず調べたい話題を選び、比較例で具体的な違いを確認してください。どちらがどの用途に向くかは[使い分けの指針](/ja/docs/how-it-works#when-to-use-which)を参照してください。
 
-意図的な差異の正本は、テスト期待値を生成する [Python の MeCab 正規化パイプライン](https://github.com/libraz/suzume/tree/main/scripts/mcp/src/suzume_mcp/core)です。
+意図的な差異の正本は、テスト期待値を生成する [Python の MeCab 期待値生成パイプライン](https://github.com/libraz/suzume/tree/main/scripts/mcp/src/suzume_mcp/core)です。
 
 ## 話題から探す
 
@@ -27,7 +27,11 @@ mecab --version
 mecab -D
 ```
 
-MeCab の出力は、選択した辞書、そのコスト、ユーザー辞書によって変わります。UniDic、NEologd、カスタマイズした IPA 辞書では、このページと異なる境界や品詞になることがあります。上記の正規化パイプラインは、この IPA 辞書の出力を起点に、Suzume の一般化した比較規則を適用してテスト期待値を生成します。
+Suzume の行は、`normal` モード、既定のオプション、同梱辞書で解析した結果です。
+
+MeCab の出力は、選択した辞書、そのコスト、ユーザー辞書によって変わります。UniDic、NEologd、カスタマイズした IPA 辞書では、このページと異なる境界や品詞になることがあります。
+
+**MeCab 期待値生成パイプライン**（上記の Python コード）は、この IPA 辞書の出力を起点に、Suzume の一般化した比較規則を適用してテスト期待値を生成します。文字の[正規化](/ja/docs/analysis-modes#normalization)とは別の処理です。
 
 ::: info 比較の読み方
 各比較では、**MeCab** 行に MeCab の日本語品詞名、**Suzume** 行に公開 API のタグ（`NOUN`、`VERB`、`ADJ` など）を、コードごとに日本語の品詞名を併記して示します。各トークンには品詞色のアンダーラインが付くので、2 つのトークナイザーがどこで分割・結合するかが一目で分かります。
@@ -43,4 +47,4 @@ Suzume は、未知の同一文字種複合語の内部にある任意の語彙�
 
 <TokenDiff input="東京都庁前" mecab="東京 / 都庁 / 前" suzume="東京都庁前(NOUN)" note="Suzume cannot determine the internal boundaries; MeCab splits them from its dictionary" noteJa="Suzume は内部境界を判定できず、MeCab は辞書に基づいて分割します" />
 
-**回避策：** アプリケーションで必要な境界は、[ユーザー辞書ガイドの実行時読み込み例](/ja/docs/user-dictionary#実行時の読み込み)を使って登録します。JavaScript、Python、Go、C++、C、ネイティブ CLI の例を掲載しています。
+**回避策：** アプリケーションで必要な境界は、[ユーザー辞書ガイドの分割の例](/ja/docs/user-dictionary#splitting-a-compound)に従って登録します。[実行時読み込みの例](/ja/docs/user-dictionary#実行時の読み込み)は、JavaScript、Python、Go、C++、C、ネイティブ CLI を掲載しています。

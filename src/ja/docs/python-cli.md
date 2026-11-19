@@ -44,7 +44,7 @@ suzume analyze --mode search "東京の公園"
 | `tsv` | 既定。`表層形` TAB `品詞` TAB `原形` TAB `開始位置` TAB `終了位置` |
 | `tags` | 1 行につき `タグ` TAB `品詞` |
 | `json` | `input`、`normalized_text`、`morphemes` を持つオブジェクト（[JSON とオフセット](#json-とオフセット)を参照） |
-| `chasen` | ChaSen 風フィールド（表層形、`*`、原形、日本語の品詞、活用型、活用形）。末尾に `EOS` を出力。活用型と活用形の列は `VERB`、`ADJ`、`AUX` のときだけ値が入り、それ以外の品詞では `*` |
+| `chasen` | ChaSen 風フィールド（表層形、`*`、原形、日本語の品詞、活用型、活用形）。末尾に `EOS` を出力。活用型と活用形の列は、トークンがその値を持つときだけ値が入ります。値を持てるのは `VERB`、`ADJ`、`AUX` のトークンだけで（`美しい` は活用形だけを持ち、活用型は持ちません）、それ以外は `*` です |
 
 ```bash
 suzume --format json "ＡＢＣを検索"
@@ -59,10 +59,10 @@ suzume --format tags "東京の公園に行く"
 | オプション | 説明 |
 |-----------|------|
 | `-m, --mode MODE` | `normal`、`search`、`split` の分割モードを使用 |
-| `--no-preserve-vu` | ヴの異体表記を保持しない（正規化する） |
+| `--no-preserve-vu` | ヴ行をバ行に畳み込みます（`ヴァイオリン` → `バイオリン`）。既定では保持します |
 | `--no-preserve-case` | ASCII 英字を小文字に変換 |
 | `--preserve-symbols` | 句読点などの `SYMBOL` を保持。内容を持つ記号と絵文字は設定にかかわらず `OTHER` として保持 |
-| `--no-lemmatize` | 解析後の原形補正を無効化 |
+| `--no-lemmatize` | 解析後の原形補正をせず、元の原形のまま残します。品詞と活用情報は変わりません（[詳細](/ja/docs/analysis-modes#normalization-vs-lemma)） |
 | `--merge-compounds` | 連続する名詞複合語を結合 |
 | `--skip-env-config` | スコアラー設定用の環境変数を無視 |
 
@@ -142,7 +142,7 @@ suzume --format tags \
 | `extended_pos` | 拡張品詞コード |
 | `start`、`end` | `normalized_text` 上のコードポイントオフセット |
 | `is_user_dict`、`is_formal_noun`、`is_low_info`、`is_unknown`、`is_from_dictionary` | Python の `Morpheme` と同じ真偽値フラグ |
-| `score` | 候補スコア |
+| `score` | 解析器がトークンに付けたコスト。小さいほど尤もらしく、入力が異なる場合は比較できない |
 
 キーは `surface`、`pos`、`base_form`、`pos_ja`、`conj_type`、`conj_form`、`extended_pos`、`start`、`end`、`is_user_dict`、`is_formal_noun`、`is_low_info`、`is_unknown`、`is_from_dictionary`、`score` の順に出力されます。
 

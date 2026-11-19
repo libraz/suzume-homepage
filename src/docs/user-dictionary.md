@@ -89,10 +89,10 @@ Field lengths are counted in bytes after UTF-8 encoding, so the maximum number o
 | Symbol | `SYMBOL`, `SYM`, `記号` |
 | Other or phrase | `OTHER`, `PHRASE`, `その他` |
 
-`PROPN` and `PROPER_NOUN` create a noun with the proper-noun classification. An interjection row takes the interjection conjugation type automatically.
+`PROPN` and `PROPER_NOUN` create a noun with the proper-noun classification: a `ミカヅキ堂` row gives the token `ミカヅキ堂` the extended POS `NOUN_固有` in `ミカヅキ堂へ行く`, where a `NOUN` row gives `NOUN`. An interjection row takes the interjection conjugation type automatically.
 
 ::: tip Closed-class entries
-`PARTICLE` and `AUX` are accepted, but each row produces a warning. Grammatical particles and auxiliaries normally belong in Suzume's built-in L1 rules rather than a user dictionary.
+`PARTICLE` and `AUX` are accepted, but each row produces a warning. Grammatical particles and auxiliaries normally belong in Suzume's built-in layer ([L1](#dictionary-layers)) rather than a user dictionary.
 :::
 
 ### Conjugation Types
@@ -105,7 +105,7 @@ Set `conj_type` to describe conjugation or a more specific grammatical class. Ma
 | `GODAN_KA`, `GODAN_GA`, `GODAN_SA`, `GODAN_TA` | Godan verb in the corresponding row |
 | `GODAN_NA`, `GODAN_BA`, `GODAN_MA`, `GODAN_RA`, `GODAN_WA` | Godan verb in the corresponding row |
 | `SURU`, `KURU` | Irregular verb |
-| `I_ADJ`, `NA_ADJ` | I-adjective or na-adjective |
+| `I_ADJ`, `NA_ADJ` | [I-adjective or na-adjective](/docs/glossary#i-na-adjective) |
 | `INTJ` | Interjection marker |
 | `FAMILY`, `GIVEN` | Family-name or given-name marker |
 | `NONE` | No conjugation type; the same as an empty field |
@@ -113,6 +113,16 @@ Set `conj_type` to describe conjugation or a more specific grammatical class. Ma
 `conj_type` is matched exactly, including case. Besides the names above, the PascalCase spellings `Ichidan`, `GodanKa`, `GodanGa`, `GodanSa`, `GodanTa`, `GodanNa`, `GodanBa`, `GodanMa`, `GodanRa`, `GodanWa`, `Suru`, `Kuru`, `IAdjective`, `NaAdjective`, `Interjection`, `ProperFamily`, `ProperGiven`, and `None` are accepted, along with `INTERJECTION`, `PROPER_FAMILY`, and `PROPER_GIVEN`. A verb or i-adjective with a matching marker expands into its inflected forms, and each form becomes its own runtime entry.
 
 <DiagramConjExpansion />
+
+The proper-name and na-adjective markers change the label of the token instead of adding forms:
+
+| Row | Sentence | Token | Effect |
+|-----|----------|-------|--------|
+| `榊原` `NOUN` `FAMILY` | 榊原さんが来た | `榊原` | `NOUN_姓` (a `NOUN` row gives `NOUN`) |
+| `朔也` `NOUN` `GIVEN` | 朔也くんが来た | `朔也` | `NOUN_名` (a `NOUN` row gives `NOUN`) |
+| `ゆるふわ` `ADJ` `NA_ADJ` | ゆるふわな服 | `ゆるふわ` | `ADJ_NA` (an `ADJ` row without a marker gives `ADJ_終止`) |
+
+`NA_ADJ` does not expand: one row installs one entry.
 
 A third field that is not a marker is read as the base form. A misspelled or lowercase marker such as `suru` therefore loads without a warning, as a base form, and no forms are expanded. A numeric third field is an error (see [Removed Layouts](#removed-layouts)); a numeric base form goes in the fourth column with the third left empty, as in `一<TAB>NOUN<TAB><TAB>1`.
 
@@ -124,12 +134,18 @@ Find the class from the dictionary form. See [godan and ichidan](/docs/glossary#
 | 食べる | `VERB` | `ICHIDAN` | Ichidan verb: 食べない, 食べます |
 | 書く | `VERB` | `GODAN_KA` | Godan verb ending in く: 書かない, 書きます |
 | 話す | `VERB` | `GODAN_SA` | Godan verb ending in す: 話さない, 話します |
-| 点検する | `VERB` | `SURU` | Noun + する |
+| 点検する | `VERB` | `SURU` | Noun + する; see [what a `SURU` row changes](#suru-verb-rows) |
 | 高い | `ADJ` | `I_ADJ` | I-adjective: 高くない |
 | 静か | `ADJ` | `NA_ADJ` | Na-adjective: 静かな |
 
 A wrong pick fails silently: the row loads with no error and no warning, but expands into the wrong forms, as the `ICHIDAN` row in the figure above shows. After loading, analyze a conjugated sentence and check the [user-dictionary flag](#verifying-a-match).
 :::
+
+<UserDictDemo :initial-source="'もふる\tVERB\tGODAN_RA'" initial-text="猫をもふらない" />
+
+### What a SURU Row Changes {#suru-verb-rows}
+
+Without a row, built-in analysis keeps a [suru-verb](/docs/glossary#suru-verb) as a noun followed by `する`: `点検する` gives `点検` (NOUN) / `する` (VERB), and `点検した` gives `点検` / `し` (VERB, base form `する`) / `た`. A `点検する` `VERB` `SURU` row installs whole-word entries only for some forms. `点検する`, `点検すれば`, `点検しろ` and `点検せよ` each become one `VERB` token with base form `点検する` and the user-dictionary flag, while `点検した`, `点検します` and `点検しない` split as `点検` / `し` / ….
 
 ### Removed Layouts {#removed-layouts}
 
@@ -289,6 +305,8 @@ A failed source or binary load does not remove or replace dictionaries already i
 
 ### Warnings and Partially Valid Input
 
+<DiagramDictLoadFlow />
+
 Runtime source loading skips a record with fewer than two fields. If another row is valid, the valid rows are installed and the skipped row is recorded as a warning:
 
 ```text
@@ -317,9 +335,28 @@ If every data row is skipped, the load fails because there are no loadable entri
 
 <DiagramDictionaryLayers />
 
-All four layers are consulted at every position, and no layer hides another layer's entries. The built-in layer is always present, `core.dic` and `user.dic` load automatically when the instance is created, and caller-loaded dictionaries come from the [runtime loading](#runtime-loading) calls and stay until they are cleared or the instance is destroyed. Entries from the bundled and caller-loaded user dictionaries receive a score bonus, which is why a user-dictionary row usually wins over the split it replaces.
+The layers are numbered L1 to L4, and other pages use these names:
+
+| Layer | Holds | Comes from |
+|-------|-------|------------|
+| L1 | Built-in grammar inventory: particles, auxiliaries, conjunctions, determiners, pronouns, formal nouns, interjections | Compiled into the library |
+| L2 | Core vocabulary | `core.dic` |
+| L3 | Bundled user dictionary | `user.dic` |
+| L4 | Caller-loaded dictionaries | [Runtime loading](#runtime-loading) calls |
+
+All four layers are consulted at every position, and no layer hides another layer's entries. L1 is always present, `core.dic` and `user.dic` load automatically when the instance is created, and L4 stays until it is cleared or the instance is destroyed. Entries from L3 and L4 receive a score bonus, which is why a user-dictionary row usually wins over the split it replaces. It does not always win: see [When a Row Does Not Win](#when-a-row-does-not-win).
 
 Tokens from both user-dictionary layers report the [user-dictionary flag](#verifying-a-match). The npm package, the PyPI wheel, and the Go binding embed or ship `core.dic` and `user.dic`, so no setup is needed.
+
+Where `core.dic` and `user.dic` are read from depends on the binding:
+
+| Binding | Source of `core.dic` and `user.dic` |
+|---------|-------------------------------------|
+| JavaScript | Embedded in the WASM module only. There is no data-directory option and no environment variable |
+| Python | The wheel's bundled data directory only. `SUZUME_DATA_DIR` and `~/.suzume` are not consulted, and there is no `data_directory` argument |
+| Go | `Options.DataDirectory` when set; otherwise `SUZUME_DATA_DIR` when it is set as the instance is created; otherwise the embedded copies, staged in the user cache directory at package init |
+| C++ and C | `data_directory` when set, exclusively; otherwise the first directory that holds each file among `SUZUME_DATA_DIR`, `~/.suzume`, the install data directory, `/usr/local/share/suzume`, `/usr/share/suzume` and `./data`. A build configured with `SUZUME_EMBED_DICT=ON` embeds both files and reads no path or variable |
+| Native CLI | The same search as C++, without a data-directory flag; see [Environment Variables](/docs/cli#environment-variables) |
 
 The skip options apply only when an instance is created. Clearing removes every source and binary dictionary loaded on that instance and leaves the other three layers in place:
 
@@ -345,6 +382,35 @@ A token reports whether it came from a user dictionary, including the bundled on
 | Go | `IsUserDict` |
 | C++ | `is_user_dict` |
 | C ABI | `SUZUME_MORPHEME_USER_DICT` flag |
+
+## Splitting a Compound {#splitting-a-compound}
+
+An unmatched run of kanji such as `東京都庁前` stays one token in every [mode](/docs/analysis-modes#modes). Registering its parts splits it:
+
+```tsv
+東京	NOUN
+都庁	NOUN
+前	NOUN
+```
+
+| Input | Without the rows | With the rows |
+|-------|------------------|---------------|
+| 東京都庁前 | 東京都庁前 | 東京 / 都庁 / 前 |
+| 東京都庁前を歩く | 東京都庁前 / を / 歩く | 東京 / 都庁 / 前 / を / 歩く |
+
+In `search` mode, or with `mergeCompounds`, the three nouns merge back into `東京都庁前`.
+
+## When a Row Does Not Win {#when-a-row-does-not-win}
+
+A row wins when the path through it has a lower total cost than every competing path. It loses when another path costs less. A row for `都庁` alone leaves `東京都庁前` whole, because the single token that covers the whole run costs less than a path through `東京` + `都庁` + `前`. To find out why, check these in order:
+
+1. Read the [user-dictionary flag](#verifying-a-match) on the tokens. If no token has it, the row did not take part in the chosen path.
+2. With the native CLI, `suzume-cli analyze --compare -d rows.tsv "東京都庁前"` prints the analysis without the rows, with them, and the difference. `No structural difference` means the rows changed nothing.
+3. `suzume-cli analyze --debug -d rows.tsv "東京都庁前"` writes the lattice candidates to standard error, with their costs and a `[dict:user]` mark on user-dictionary candidates, and the best path.
+4. Register the neighbouring pieces too, as in the table above, or a longer entry that spans the boundary you need: a single `都庁前` row gives `東京` / `都庁前`.
+5. Lower `unary.user_dict_bonus` (default -2.0) through [`scorerOptions`](/docs/api#scorer-options). With -4 a lone `都庁` row splits `東京都庁前`. The change applies to every user-dictionary entry.
+
+`--compare` and `--debug` exist in the native CLI only.
 
 ## Binary Dictionaries
 

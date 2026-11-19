@@ -89,6 +89,8 @@ A graph structure representing all possible ways to segment text. Each path thro
 A dynamic programming algorithm that finds the optimal path through the lattice. Instead of evaluating every possible combination, it efficiently finds the best segmentation by reusing previous calculations.
 :::
 
+<DiagramLattice />
+
 ### Analysis Pipeline
 
 <DiagramPipeline />
@@ -101,14 +103,7 @@ Options change what goes into and comes out of the pipeline, not the pipeline it
 
 Suzume derives regular inflected forms from shared conjugation rules instead of requiring each form as a hand-authored lexical entry. Selected dictionary entries can still be expanded into materialized forms when dictionaries are compiled or loaded; see the [user dictionary guide](/docs/user-dictionary) for the runtime case.
 
-```
-Base: 食べる (to eat)
-├── 食べ + ない → negative
-├── 食べ + ます → polite
-├── 食べ + た → past
-├── 食べ + て → te-form
-└── 食べれ + ば → conditional
-```
+<DiagramConjFanout />
 
 ## When to Use Which {#when-to-use-which}
 
@@ -122,7 +117,7 @@ Suzume is built for compact tokenization for search and display, with one core r
 | Words that no dictionary lists | Suzume | Pattern-based candidates cover character sequences without an entry |
 | The same tokenizer across browser, server, Python, Go and C/C++ | Suzume | One core behind every binding |
 | Compatibility with a particular MeCab dictionary or corpus | MeCab | Keeps that dictionary's boundaries and taxonomy |
-| Dictionary-defined boundaries inside compounds (`東京都庁前`) | MeCab | Boundaries come from the selected dictionary; with Suzume, register them in a [user dictionary](/docs/user-dictionary) |
+| Dictionary-defined boundaries inside compounds (`東京都庁前`) | MeCab | Boundaries come from the selected dictionary; with Suzume, [register them in a user dictionary](/docs/user-dictionary#splitting-a-compound) |
 | Readings and a detailed POS hierarchy | MeCab | The dictionary supplies them; Suzume's [POS](/docs/glossary#pos) set is coarser |
 
 For concrete differences on the same input, see [Differences from MeCab](/docs/mecab-comparison).

@@ -94,10 +94,10 @@ The `test` command compares sets of generated tags, not the ordered token sequen
 
 ### Data-Driven Tokenization Tests (Recommended)
 
-Expectations in `tests/data/tokenization/*.json` are generated from the reference-analyzer normalization pipeline and auto-discovered by `universal_tokenization_test.cpp`.
+Expectations in `tests/data/tokenization/*.json` are generated from the [MeCab expectation pipeline](/docs/mecab-comparison#comparison-baseline) and auto-discovered by `universal_tokenization_test.cpp`.
 
 ::: danger Do not edit generated fixtures directly
-Both `tests/data/tokenization/*.json` and `data/**/*.tsv` are tooling-managed; repository hooks block direct writes. Do not change an expected token merely to match current Suzume output. Fix the analyzer or the normalization rule, then regenerate through the tooling.
+Both `tests/data/tokenization/*.json` and `data/**/*.tsv` are tooling-managed; repository hooks block direct writes. Do not change an expected token merely to match current Suzume output. Fix the analyzer or the pipeline rule, then regenerate through the tooling.
 :::
 
 With the repository MCP server configured, a mismatch goes through one of two fixes before the case is registered:
@@ -106,12 +106,12 @@ With the repository MCP server configured, a mismatch goes through one of two fi
 
 ```text
 test_show(input_text="問題文")
-# Fix the tokenizer rule and rebuild, or fix the normalization rule.
+# Fix the tokenizer rule and rebuild, or fix the pipeline rule.
 test_show(input_text="問題文")
 test_add(input_text="問題文", file="verb_example.json")
 ```
 
-Normalization rules live under `scripts/mcp/src/suzume_mcp/core/`. See the repository `CONTRIBUTING.md` and `AGENTS.md` for the current workflow and tool reference.
+The pipeline rules live under `scripts/mcp/src/suzume_mcp/core/`. See the repository `CONTRIBUTING.md` and `AGENTS.md` for the current workflow and tool reference.
 
 ::: warning POS labels in fixtures
 The `pos` values in these JSON fixtures use a Title-case reference taxonomy (`Noun`, `Particle`, …). This is a separate label set from the runtime `Morpheme.pos` values returned by the library, which are UPPERCASE English (`NOUN`, `PARTICLE`, …). Don't assume the two match verbatim.
