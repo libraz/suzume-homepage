@@ -1,10 +1,10 @@
 {
-  "version": "0.9.15",
-  "size": 659262,
-  "sizeKB": 643,
-  "gzipSize": 275175,
+  "version": "0.10.0",
+  "size": 659659,
+  "sizeKB": 644,
+  "gzipSize": 275418,
   "gzipKB": 268,
-  "md5": "63da72a80a11fe338603036d343eaad2",
-  "buildDate": "2026-11-19T08:33:46Z",
-  "commitHash": "363e09ab"
+  "md5": "9544f7b62189b74bfff6fb33775f257a",
+  "buildDate": "2026-11-19T09:52:04Z",
+  "commitHash": "b83db5ca"
 }
