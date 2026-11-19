@@ -27,9 +27,10 @@ Commands:
   test        Verification and testing
   version     Show version information
   help        Show this help
+Use 'suzume-cli [command] --help' for command-specific help.
 
 Global Options:
-  -d, --dictionary PATH             Load user dictionary (can specify multiple)
+  -d, --dictionary PATH             Load a user dictionary; .dic is binary, anything else source (repeatable)
   -m, --mode MODE                   Analysis mode: normal, search, split
   -f, --format FMT                  Output format: tsv (default), json, chasen, tags
   -V, --verbose                     Verbose output
@@ -54,10 +55,20 @@ Global Options:
   --tag-pos-filter NAME             Keep only NOUN, VERB, ADJ, ADV, PARTICLE, or AUX (repeatable)
   --tag-min-length N                Minimum tag length (default: 2)
   --tag-max-tags N                  Maximum tags (default: 0, unlimited)
-  -h, --help                        Show help
-  -v, --version                     Show version
+  -h, --help                        Show this help
+  -v, --version                     Show the version
 
 Long options that take a value also accept --option=value.
+--tag-* options require -f tags.
+Text operands are joined with spaces; with none, text is read from stdin.
+
+Output Formats:
+  tsv                    surface TAB pos TAB base_form TAB start TAB end (default)
+  json                   JSON format
+  chasen                 ChaSen-like format (Japanese POS, conjugation info)
+  tags                   tag TAB pos, one per line
+  TAB formats escape backslash, TAB, CR, and LF as \\, \t, \r, and \n
+  Morpheme start/end offsets refer to normalized text; JSON includes it as normalized_text
 
 Environment:
   SUZUME_DEBUG           Debug level: 1=basic, 2=detailed, 3=trace
@@ -71,8 +82,6 @@ Examples:
   suzume-cli analyze -f json "text"  Analyze with JSON output
   suzume-cli dict compile user.tsv   Compile dictionary
   suzume-cli dict -i user.tsv        Interactive dictionary editor
-
-Use 'suzume-cli [command] --help' for command-specific help.
 ```
 
 ## analyze
@@ -167,6 +176,8 @@ suzume-cli -m split "API開発と高層ビル群"
 
 The global `-v, --version` and `-h, --help` flags are also available. An unsupported `--format` or `--mode` value is a usage error (exit `2`), for example `suzume-cli: error: invalid mode: fast (expected one of: normal, search, split)`. Long options that take a value also accept the `--option=value` form, for example `--mode=search` or `--tag-min-length=1`.
 
+An option that takes a value never consumes a following argument that starts with `-` and is longer than one character. It stops with `suzume-cli: error: missing value for <option as typed>` and exit `2`, for example `missing value for --tag-max-tags` for `--tag-max-tags -1`. A bare `-` is a value. To pass a value that starts with `-`, write `--option=value`.
+
 ### Environment Variables
 
 | Variable | Effect |
@@ -194,10 +205,10 @@ With `-f tags`, Suzume extracts content-word tags and drops low-information toke
 | `--tag-no-use-base-form` | off | Use surface forms instead of base forms |
 | `--tag-pos-filter NAME` | all | Keep one POS (`NOUN`, `VERB`, `ADJ`, `ADV`, `PARTICLE`, or `AUX`); repeat to keep more. Naming `PARTICLE` or `AUX` keeps those tokens without a further flag |
 | `--tag-exclude-basic` | off | Exclude tags whose base form contains only hiragana |
-| `--tag-min-length N` | `2` | Minimum tag length in characters |
-| `--tag-max-tags N` | `0` | Maximum number of tags (`0` = unlimited) |
+| `--tag-min-length N` | `2` | Minimum tag length in characters (`0` to `4294967295`) |
+| `--tag-max-tags N` | `0` | Maximum number of tags (`0` = unlimited; `0` to `4294967295`) |
 
-An unknown name gives `suzume-cli: error: invalid --tag-pos-filter value: noun (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)` and exit `2`.
+An unknown name gives `suzume-cli: error: invalid --tag-pos-filter value: noun (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)` and exit `2`. A length or count above `4294967295` is also a usage error, for example `suzume-cli: error: invalid --tag-min-length value: 4294967296`, with exit `2`.
 
 ```bash
 # Keep particles and auxiliaries, allow single-character tags
@@ -285,6 +296,10 @@ suzume-cli dict search user.tsv "パターン"
 suzume-cli dict list user.tsv --pos=NOUN --pattern="東京*" --limit=20
 ```
 
+`dict list` also accepts the space form, for example `--pos NOUN --limit 20`. A value that starts with `-` must be written as `--pattern=-x`; `--pattern -x` stops with `missing value for --pattern`.
+
+Usage errors in `dict` exit `2`: an unknown subcommand (`suzume-cli: error: unknown dict subcommand: bogus`, followed by the `dict` help), a missing operand (`suzume-cli: error: usage: suzume-cli dict validate <file.tsv>`), an unknown option, and a bad value (`suzume-cli: error: invalid --pos value: BAD`, `invalid --limit value: abc`). I/O failures, parse errors, and refusals to overwrite an existing output exit `1`.
+
 `dict new` writes a commented header, including `# Format: surface<TAB>pos<TAB>conj_type<TAB>base_form`, that you can replace with your own entries.
 
 `dict validate` and `dict compile` stop at the first row that uses a layout the loader does not accept, and exit `1`. The error names the line:
@@ -308,7 +323,7 @@ Launch an interactive REPL for dictionary editing:
 suzume-cli dict -i user.tsv
 ```
 
-`suzume-cli dict --interactive user.tsv`, `suzume-cli dict interactive user.tsv` and `suzume-cli dict edit user.tsv` are equivalent long-form aliases.
+`suzume-cli dict --interactive user.tsv` is the long form of `-i`.
 
 Interactive commands:
 
@@ -378,6 +393,8 @@ The benchmark reports median initialization, first-analysis, and steady-state ti
 ```bash
 suzume-cli test benchmark --file corpus.txt
 ```
+
+Usage errors in `test` exit `2`: a missing `--expect` (`suzume-cli: error: no expected tags provided (use --expect)`), an unknown option, and a bad value (`suzume-cli: error: invalid --iterations value: abc`; `--samples` and `--warmup` are reported the same way). `--iterations`, `--samples`, and `--warmup` accept both `--samples 5` and `--samples=5`. A value that starts with `-` must use the `=` form, as in `--expect=-a`. A test file that cannot be opened exits `1`.
 
 Here `-f` is the output format, not a file option; `test --file` and `test benchmark --file` are the only file flags.
 

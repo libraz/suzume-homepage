@@ -27,9 +27,10 @@ Commands:
   test        Verification and testing
   version     Show version information
   help        Show this help
+Use 'suzume-cli [command] --help' for command-specific help.
 
 Global Options:
-  -d, --dictionary PATH             Load user dictionary (can specify multiple)
+  -d, --dictionary PATH             Load a user dictionary; .dic is binary, anything else source (repeatable)
   -m, --mode MODE                   Analysis mode: normal, search, split
   -f, --format FMT                  Output format: tsv (default), json, chasen, tags
   -V, --verbose                     Verbose output
@@ -54,10 +55,20 @@ Global Options:
   --tag-pos-filter NAME             Keep only NOUN, VERB, ADJ, ADV, PARTICLE, or AUX (repeatable)
   --tag-min-length N                Minimum tag length (default: 2)
   --tag-max-tags N                  Maximum tags (default: 0, unlimited)
-  -h, --help                        Show help
-  -v, --version                     Show version
+  -h, --help                        Show this help
+  -v, --version                     Show the version
 
 Long options that take a value also accept --option=value.
+--tag-* options require -f tags.
+Text operands are joined with spaces; with none, text is read from stdin.
+
+Output Formats:
+  tsv                    surface TAB pos TAB base_form TAB start TAB end (default)
+  json                   JSON format
+  chasen                 ChaSen-like format (Japanese POS, conjugation info)
+  tags                   tag TAB pos, one per line
+  TAB formats escape backslash, TAB, CR, and LF as \\, \t, \r, and \n
+  Morpheme start/end offsets refer to normalized text; JSON includes it as normalized_text
 
 Environment:
   SUZUME_DEBUG           Debug level: 1=basic, 2=detailed, 3=trace
@@ -71,8 +82,6 @@ Examples:
   suzume-cli analyze -f json "text"  Analyze with JSON output
   suzume-cli dict compile user.tsv   Compile dictionary
   suzume-cli dict -i user.tsv        Interactive dictionary editor
-
-Use 'suzume-cli [command] --help' for command-specific help.
 ```
 
 ## analyze
@@ -167,6 +176,8 @@ suzume-cli -m split "API開発と高層ビル群"
 
 グローバルフラグとして `-v, --version` と `-h, --help` も使えます。`--format` や `--mode` に未対応の値を渡すと使い方エラー（終了コード `2`）になります（例: `suzume-cli: error: invalid mode: fast (expected one of: normal, search, split)`）。値を取る長いオプションは `--option=value` 形式でも指定できます（例: `--mode=search`、`--tag-min-length=1`）。
 
+値を取るオプションは、`-` で始まる 2 文字以上の次の引数を値として受け取りません。`suzume-cli: error: missing value for <入力したとおりのオプション名>` と出力して終了コード `2` で終わります（例: `--tag-max-tags -1` は `missing value for --tag-max-tags`）。`-` だけの引数は値として扱われます。`-` で始まる値を渡すには `--option=value` と書きます。
+
 ### 環境変数
 
 | 変数 | 効果 |
@@ -194,10 +205,10 @@ JSON ファイルに未知のセクションやキーがあると、無視せず
 | `--tag-no-use-base-form` | 無効 | 原形ではなく表層形を使う |
 | `--tag-pos-filter NAME` | すべて | 1 つの品詞（`NOUN`、`VERB`、`ADJ`、`ADV`、`PARTICLE`、`AUX`）を残す。複数指定可。`PARTICLE` や `AUX` を指定すれば、追加のフラグなしでそれらを残す |
 | `--tag-exclude-basic` | 無効 | 原形がひらがなのみのタグを除外 |
-| `--tag-min-length N` | `2` | タグの最小文字数 |
-| `--tag-max-tags N` | `0` | タグの最大数（`0` = 無制限） |
+| `--tag-min-length N` | `2` | タグの最小文字数（`0` から `4294967295`） |
+| `--tag-max-tags N` | `0` | タグの最大数（`0` = 無制限。`0` から `4294967295`） |
 
-未知の名前を渡すと `suzume-cli: error: invalid --tag-pos-filter value: noun (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)` と出力して終了コード `2` で終わります。
+未知の名前を渡すと `suzume-cli: error: invalid --tag-pos-filter value: noun (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)` と出力して終了コード `2` で終わります。長さや件数に `4294967295` を超える値を渡した場合も使い方エラーで、終了コード `2` になります（例: `suzume-cli: error: invalid --tag-min-length value: 4294967296`）。
 
 ```bash
 # 助詞と助動詞を残し、1文字のタグも許可
@@ -285,6 +296,10 @@ suzume-cli dict search user.tsv "パターン"
 suzume-cli dict list user.tsv --pos=NOUN --pattern="東京*" --limit=20
 ```
 
+`dict list` はスペース区切りの形式も受け付けます（例: `--pos NOUN --limit 20`）。`-` で始まる値は `--pattern=-x` のように書く必要があり、`--pattern -x` は `missing value for --pattern` で止まります。
+
+`dict` の使い方エラーは終了コード `2` で終わります。未知のサブコマンド（`suzume-cli: error: unknown dict subcommand: bogus`。続けて `dict` のヘルプを表示）、オペランドの不足（`suzume-cli: error: usage: suzume-cli dict validate <file.tsv>`）、未知のオプション、不正な値（`suzume-cli: error: invalid --pos value: BAD`、`invalid --limit value: abc`）が該当します。I/O の失敗、パースエラー、既存の出力先の上書き拒否は終了コード `1` で終わります。
+
 `dict new` は、`# Format: surface<TAB>pos<TAB>conj_type<TAB>base_form` を含むコメント付きのヘッダーを書き出します。自分のエントリを追加するときに置き換えてください。
 
 `dict validate` と `dict compile` は、ローダーが受け付けない形式の行に最初に当たった時点で停止し、終了コード `1` で終わります。エラーには行番号が含まれます。
@@ -308,7 +323,7 @@ suzume-cli: error: parse error: Invalid quoting at line 1: unterminated quoted f
 suzume-cli dict -i user.tsv
 ```
 
-`suzume-cli dict --interactive user.tsv`、`suzume-cli dict interactive user.tsv`、`suzume-cli dict edit user.tsv` は同じ意味の長い形式の別名です。
+`suzume-cli dict --interactive user.tsv` は `-i` の長い形式です。
 
 インタラクティブコマンドは次のとおりです。
 
@@ -378,6 +393,8 @@ suzume-cli test benchmark --iterations=1000 --samples=5 --warmup=1
 ```bash
 suzume-cli test benchmark --file corpus.txt
 ```
+
+`test` の使い方エラーは終了コード `2` で終わります。`--expect` の欠落（`suzume-cli: error: no expected tags provided (use --expect)`）、未知のオプション、不正な値（`suzume-cli: error: invalid --iterations value: abc`。`--samples` と `--warmup` も同じ形式で報告されます）が該当します。`--iterations`、`--samples`、`--warmup` は `--samples 5` と `--samples=5` のどちらでも指定できます。`-` で始まる値は `--expect=-a` のように `=` 形式で渡します。開けないテストファイルは終了コード `1` で終わります。
 
 ここで `-f` は出力形式であり、ファイルを指定するオプションではありません。ファイルを指定できるのは `test --file` と `test benchmark --file` です。
 
