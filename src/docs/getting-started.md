@@ -1,11 +1,11 @@
 ---
 title: "Getting Started: Tokenize Japanese Text"
-description: "Split Japanese text into words with part-of-speech tags and lemmas from JavaScript, Python, Go, C++ or the CLI. Try the live demo, then install and run it."
+description: "Split Japanese text into words with part-of-speech tags and base forms from JavaScript, Python, Go, C++ or the CLI. Try the live demo, then install and run it."
 ---
 
 # Getting Started
 
-Suzume is a lightweight Japanese tokenizer for JavaScript/WASM, Python, Go, native C/C++, and the command line. It splits Japanese text into tokens and gives each token a [part of speech](/docs/glossary#pos) and a [lemma](/docs/glossary#lemma). Type a sentence below to see the result, then follow the steps for your runtime.
+Suzume is a lightweight Japanese tokenizer for JavaScript/WASM, Python, Go, native C/C++, and the command line. It splits Japanese text into tokens and gives each token a [part of speech](/docs/glossary#pos) and a [base form](/docs/glossary#lemma). Type a sentence below to see the result, then follow the steps for your runtime.
 
 <TokenizerPlayground />
 
@@ -97,7 +97,11 @@ func main() {
 	}
 	defer analyzer.Close()
 
-	for _, m := range analyzer.Analyze("東京で美味しいラーメンを食べた") {
+	morphemes, err := analyzer.Analyze("東京で美味しいラーメンを食べた")
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, m := range morphemes {
 		fmt.Printf("%s\t%s\t%s\n", m.Surface, m.POS, m.BaseForm)
 	}
 }
@@ -109,9 +113,11 @@ func main() {
 #include "suzume/suzume.hpp"
 
 int main() {
-  suzume::Tokenizer tokenizer;
+  auto tokenizer = suzume::Tokenizer::create();
   if (!tokenizer) return 1;
-  for (const auto& m : tokenizer.analyze("東京で美味しいラーメンを食べた")) {
+  const auto morphemes = tokenizer->analyze("東京で美味しいラーメンを食べた");
+  if (!morphemes) return 1;
+  for (const auto& m : *morphemes) {
     std::cout << m.surface << '\t' << m.pos << '\t' << m.base_form << '\n';
   }
 }
@@ -123,7 +129,7 @@ suzume "東京で美味しいラーメンを食べた"
 
 :::
 
-Each printed line is one token, with its surface, part of speech, and lemma separated by tabs:
+Each printed line is one token, with its surface, part of speech, and base form separated by tabs:
 
 <DiagramTokenAnatomy />
 
@@ -139,7 +145,7 @@ These snippets reuse the instance from [Analyze Text](#analyze-text), so run the
 
 ### Extract Search Keywords
 
-`generateTags()` drops particles, auxiliaries, formal nouns, and low-information words, and returns the lemma of each remaining token. `excludeBasic` also drops words whose lemma is all hiragana.
+`generateTags()` drops particles, auxiliaries, formal nouns, and low-information words, and returns the base form of each remaining token. `excludeBasic` also drops words whose base form is all hiragana.
 
 ::: code-group
 
@@ -170,7 +176,11 @@ opts := suzume.DefaultTagOptions()
 opts.ExcludeBasic = true
 opts.MaxTags = 5
 
-for _, t := range analyzer.GenerateTagsWithOptions("東京スカイツリーで夜景を撮影しました", opts) {
+tags, err := analyzer.GenerateTagsWithOptions("東京スカイツリーで夜景を撮影しました", opts)
+if err != nil {
+	log.Fatal(err)
+}
+for _, t := range tags {
 	fmt.Printf("%s\t%s\n", t.Tag, t.POS)
 }
 ```
@@ -180,7 +190,9 @@ suzume::TagOptions opts;
 opts.exclude_basic = true;
 opts.max_tags = 5;
 
-for (const auto& t : tokenizer.generateTags("東京スカイツリーで夜景を撮影しました", opts)) {
+const auto tags = tokenizer->generateTags("東京スカイツリーで夜景を撮影しました", opts);
+if (!tags) return 1;
+for (const auto& t : *tags) {
   std::cout << t.tag << '\t' << t.pos << '\n';
 }
 ```
@@ -202,7 +214,7 @@ All tabs print this output. See [`generateTags(text, options?)`](/docs/api#gener
 
 ### Normalize Conjugated Words
 
-Every token in a conjugated chain reports its own lemma, so mapping surfaces to lemmas undoes the inflection.
+Every token in a conjugated chain reports its own base form, so mapping surfaces to base forms undoes the inflection.
 
 ::: code-group
 
@@ -221,7 +233,11 @@ for m in suzume.analyze("食べさせられなかった"):
 ```
 
 ```go [Go]
-for _, m := range analyzer.Analyze("食べさせられなかった") {
+conjugated, err := analyzer.Analyze("食べさせられなかった")
+if err != nil {
+	log.Fatal(err)
+}
+for _, m := range conjugated {
 	if m.Surface != m.BaseForm {
 		fmt.Printf("%s -> %s\n", m.Surface, m.BaseForm)
 	}
@@ -229,7 +245,9 @@ for _, m := range analyzer.Analyze("食べさせられなかった") {
 ```
 
 ```cpp [C++]
-for (const auto& m : tokenizer.analyze("食べさせられなかった")) {
+const auto conjugated = tokenizer->analyze("食べさせられなかった");
+if (!conjugated) return 1;
+for (const auto& m : *conjugated) {
   if (m.surface != m.base_form) {
     std::cout << m.surface << " -> " << m.base_form << '\n';
   }
@@ -237,7 +255,7 @@ for (const auto& m : tokenizer.analyze("食べさせられなかった")) {
 ```
 
 ```bash [CLI]
-# Prints every token; the third column is the lemma.
+# Prints every token; the third column is the base form.
 suzume "食べさせられなかった"
 ```
 
@@ -250,7 +268,7 @@ suzume "食べさせられなかった"
 なかっ -> ない
 ```
 
-The final `た` is already its own lemma, so the filter skips it.
+The final `た` is already its own base form, so the filter skips it.
 
 ## Next Steps
 

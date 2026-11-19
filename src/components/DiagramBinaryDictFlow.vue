@@ -7,9 +7,9 @@ const { isJa } = useI18n()
 // Loader entry points per binding; identifiers stay the same in both languages.
 const loaders = [
   { who: 'JS · C++', api: 'loadBinaryDictionary()' },
-  { who: 'Python', api: 'load_binary_dict()' },
+  { who: 'Python', api: 'load_binary_dictionary()' },
   { who: 'Go', api: 'LoadBinaryDictionary()' },
-  { who: 'CLI', api: '--dict user.dic' },
+  { who: 'CLI', api: '--dictionary user.dic' },
 ]
 
 const m = computed(() =>

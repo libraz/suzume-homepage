@@ -55,7 +55,7 @@ const m = computed(() =>
       <!-- correct class -->
       <rect class="fg-group" x="32" y="24" width="896" height="312" rx="8" />
       <text class="fg-lbl" x="56" y="52">{{ m.godanBand }}</text>
-      <text class="fg-mxs" x="904" y="52" text-anchor="end">loadUserDictionaryCount() → 10</text>
+      <text class="fg-mxs" x="904" y="52" text-anchor="end">loadUserDictionary() → 10</text>
       <rect class="fg-box" x="56" y="88" width="248" height="72" rx="8" />
       <text class="fg-s fg-ink" x="72" y="116">もふる</text>
       <text class="fg-m" x="136" y="116">VERB</text>
@@ -76,7 +76,7 @@ const m = computed(() =>
       <!-- wrong pick -->
       <rect class="fg-group" x="32" y="360" width="896" height="232" rx="8" />
       <text class="fg-lbl" x="56" y="388">{{ m.ichidanBand }}</text>
-      <text class="fg-mxs" x="904" y="388" text-anchor="end">loadUserDictionaryCount() → 6</text>
+      <text class="fg-mxs" x="904" y="388" text-anchor="end">loadUserDictionary() → 6</text>
       <rect class="fg-box" x="56" y="408" width="248" height="72" rx="8" />
       <text class="fg-s fg-ink" x="72" y="436">もふる</text>
       <text class="fg-m" x="136" y="436">VERB</text>

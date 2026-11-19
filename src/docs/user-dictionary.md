@@ -1,11 +1,11 @@
 ---
 title: "Add Custom Words with a User Dictionary"
-description: "Keep domain terms as one token or set their part of speech and lemma: write a TSV user dictionary, load it at runtime, and compile it into a binary dictionary."
+description: "Keep domain terms as one token or set their part of speech and base form: write a TSV user dictionary, load it at runtime, or compile it to binary."
 ---
 
 # User Dictionary
 
-Use a [user dictionary](/docs/glossary#user-dictionary) when a domain-specific word should be treated as one token or needs an explicit part of speech or [lemma](/docs/glossary#lemma).
+Use a [user dictionary](/docs/glossary#user-dictionary) when a domain-specific word should be treated as one token or needs an explicit part of speech or [base form](/docs/glossary#lemma).
 
 ## Quick Start
 
@@ -18,7 +18,8 @@ const suzume = await Suzume.create()
 const show = () => suzume.analyze('生成AIで要約した').map((m) => m.surface).join(' | ')
 
 console.log(show()) // 生成 | AI | で | 要約 | し | た
-suzume.loadUserDictionary('生成AI\tNOUN\n')
+const count = suzume.loadUserDictionary('生成AI\tNOUN\n')
+console.log(count)  // 1
 console.log(show()) // 生成AI | で | 要約 | し | た
 suzume.destroy()
 ```
@@ -29,10 +30,10 @@ Try your own rows here. The demo analyzes the same text with and without the dic
 
 ## Source Format
 
-The source format is tab-separated text:
+The source format is tab-separated text, one entry per line. Every loader and `suzume-cli dict compile` / `dict validate` read this one layout:
 
 ```text
-surface<TAB>POS[<TAB>conj_type][<TAB>lemma]
+surface<TAB>POS[<TAB>conj_type][<TAB>base_form]
 ```
 
 | Field | Required | Description |
@@ -40,9 +41,9 @@ surface<TAB>POS[<TAB>conj_type][<TAB>lemma]
 | `surface` | Yes | Text matched by the dictionary |
 | `POS` | Yes | [Part of speech](/docs/glossary#pos) |
 | `conj_type` | No | [Conjugation type](/docs/glossary#conjugation-type) or proper-name marker |
-| `lemma` | No | Lemma; leave `conj_type` empty when only a lemma is needed |
+| `base_form` | No | Base form; leave `conj_type` empty when only a base form is needed |
 
-This example registers a noun, a verb whose forms are expanded, and a noun with an explicit lemma, one per row:
+This example registers a noun, a verb whose forms are expanded, and a noun with an explicit base form, one per row:
 
 ```tsv
 生成AI	NOUN
@@ -55,38 +56,40 @@ Each row changes the analysis of a sentence:
 | Row | Sentence | Without the row | With the row |
 |-----|----------|-----------------|--------------|
 | `生成AI` `NOUN` | 生成AIで要約した | 生成 / AI / で / 要約 / し / た | 生成AI / で / 要約 / し / た |
-| `もふる` `VERB` `GODAN_RA` | 猫をもふった | 猫 / を / も / ふっ / た | 猫 / を / もふっ / た (`もふっ` has lemma `もふる`) |
-| `スマホ` `NOUN` (lemma `スマートフォン`) | スマホを買った | `スマホ` has lemma `スマホ` | `スマホ` has lemma `スマートフォン` |
+| `もふる` `VERB` `GODAN_RA` | 猫をもふった | 猫 / を / も / ふっ / た | 猫 / を / もふっ / た (`もふっ` has base form `もふる`) |
+| `スマホ` `NOUN` (base form `スマートフォン`) | スマホを買った | `スマホ` has base form `スマホ` | `スマホ` has base form `スマートフォン` |
 
-Use actual tab characters between fields. The delimiter is selected from the first data row, so do not mix TSV and CSV rows in one load. Blank lines and lines whose first non-whitespace character is `#` are ignored.
+Use actual tab characters between fields. Blank lines and lines whose first non-whitespace character is `#` are ignored.
 
 Field lengths are counted in bytes after UTF-8 encoding, so the maximum number of characters depends on the text:
 
 | Field | Loaded from source at runtime | Compiled into a `.dic` file |
 |-------|-------------------------------|-----------------------------|
 | `surface` | At most 255 bytes | At most 255 bytes |
-| `lemma` | No byte limit | At most 255 bytes; `dict compile` rejects a longer lemma |
+| `base_form` | No byte limit | At most 255 bytes; `dict compile` rejects a longer base form |
 
 ### Part-of-speech Values
 
-| Value | Description | Japanese alias |
-|-------|-------------|----------------|
-| `NOUN` | Noun | `名詞` |
-| `VERB` | Verb | `動詞` |
-| `ADJ` | Adjective | `形容詞` |
-| `ADV` | Adverb | `副詞` |
-| `PARTICLE` | Particle | `助詞` |
-| `AUX` | Auxiliary | `助動詞` |
-| `CONJ` | Conjunction | `接続詞` |
-| `DET` | Adnominal adjective | `連体詞` |
-| `PRON` | Pronoun | `代名詞` |
-| `PREFIX` | Prefix | `接頭辞` |
-| `SUFFIX` | Suffix | `接尾辞` |
-| `INTJ` | Interjection | `感動詞` |
-| `SYMBOL` | Symbol | `記号` |
-| `OTHER` | Other or phrase | `その他` |
+`POS` is matched exactly, including case: `NOUN` loads, `noun` fails with `Invalid POS at line N: noun`. Each part of speech accepts the names in its row.
 
-The long English aliases accepted by the parser include `ADJECTIVE`, `ADVERB`, `AUXILIARY`, `CONJUNCTION`, `DETERMINER`, `PRONOUN`, `INTERJECTION`, and `SYM`. `PROPN` and `PROPER_NOUN` create a noun with the proper-noun classification.
+| Part of speech | Accepted names |
+|----------------|----------------|
+| Noun | `NOUN`, `PROPN`, `PROPER_NOUN`, `名詞` |
+| Verb | `VERB`, `動詞` |
+| Adjective | `ADJ`, `ADJECTIVE`, `形容詞` |
+| Adverb | `ADV`, `ADVERB`, `副詞` |
+| Particle | `PARTICLE`, `助詞` |
+| Auxiliary | `AUX`, `AUXILIARY`, `助動詞` |
+| Conjunction | `CONJ`, `CONJUNCTION`, `接続詞` |
+| Adnominal adjective | `DET`, `DETERMINER`, `ADNOMINAL`, `連体詞` |
+| Pronoun | `PRON`, `PRONOUN`, `代名詞` |
+| Prefix | `PREFIX`, `接頭辞` |
+| Suffix | `SUFFIX`, `接尾辞` |
+| Interjection | `INTJ`, `INTERJECTION`, `感動詞` |
+| Symbol | `SYMBOL`, `SYM`, `記号` |
+| Other or phrase | `OTHER`, `PHRASE`, `その他` |
+
+`PROPN` and `PROPER_NOUN` create a noun with the proper-noun classification. An interjection row takes the interjection conjugation type automatically.
 
 ::: tip Closed-class entries
 `PARTICLE` and `AUX` are accepted, but each row produces a warning. Grammatical particles and auxiliaries normally belong in Suzume's built-in L1 rules rather than a user dictionary.
@@ -94,7 +97,7 @@ The long English aliases accepted by the parser include `ADJECTIVE`, `ADVERB`, `
 
 ### Conjugation Types
 
-Set `conj_type` to describe conjugation or a more specific grammatical class. Matching verbs and i-adjectives generate inflected entries from the lemma.
+Set `conj_type` to describe conjugation or a more specific grammatical class. Matching verbs and i-adjectives generate inflected entries from the base form.
 
 | Value | Use |
 |-------|-----|
@@ -105,12 +108,13 @@ Set `conj_type` to describe conjugation or a more specific grammatical class. Ma
 | `I_ADJ`, `NA_ADJ` | I-adjective or na-adjective |
 | `INTJ` | Interjection marker |
 | `FAMILY`, `GIVEN` | Family-name or given-name marker |
+| `NONE` | No conjugation type; the same as an empty field |
 
-`conj_type` is case-sensitive. A verb or i-adjective with a matching marker expands into its inflected forms, and each form becomes its own runtime entry.
+`conj_type` is matched exactly, including case. Besides the names above, the PascalCase spellings `Ichidan`, `GodanKa`, `GodanGa`, `GodanSa`, `GodanTa`, `GodanNa`, `GodanBa`, `GodanMa`, `GodanRa`, `GodanWa`, `Suru`, `Kuru`, `IAdjective`, `NaAdjective`, `Interjection`, `ProperFamily`, `ProperGiven`, and `None` are accepted, along with `INTERJECTION`, `PROPER_FAMILY`, and `PROPER_GIVEN`. A verb or i-adjective with a matching marker expands into its inflected forms, and each form becomes its own runtime entry.
 
 <DiagramConjExpansion />
 
-A third field that is neither a marker nor a number is read as the lemma. A misspelled or lowercase marker such as `suru` therefore loads without a warning, as a lemma, and no forms are expanded.
+A third field that is not a marker is read as the base form. A misspelled or lowercase marker such as `suru` therefore loads without a warning, as a base form, and no forms are expanded. A numeric third field is an error (see [Removed Layouts](#removed-layouts)); a numeric base form goes in the fourth column with the third left empty, as in `一<TAB>NOUN<TAB><TAB>1`.
 
 ::: tip How to pick conj_type
 Find the class from the dictionary form. See [godan and ichidan](/docs/glossary#godan-ichidan) for the verb distinction.
@@ -127,51 +131,61 @@ Find the class from the dictionary form. See [godan and ichidan](/docs/glossary#
 A wrong pick fails silently: the row loads with no error and no warning, but expands into the wrong forms, as the `ICHIDAN` row in the figure above shows. After loading, analyze a conjugated sentence and check the [user-dictionary flag](#verifying-a-match).
 :::
 
-### Legacy CSV Compatibility
+### Removed Layouts {#removed-layouts}
 
-The legacy three-column CSV form remains accepted:
+Rows in the older layouts are not converted or ignored. Each of these fails the whole load as a parse error, in every loader and in `suzume-cli dict compile` / `dict validate`. `N` is the line number:
 
-```csv
-生成AI,NOUN,5000
-```
+| Row shape | Error text |
+|-----------|------------|
+| Comma-delimited rows, for example `生成AI,NOUN,5000` | `Removed legacy CSV layout at line N; use tab-separated rows` |
+| Numeric third column, for example `生成AI<TAB>NOUN<TAB>5000` | `Removed cost column at line N: column 3 is numeric; rows are surface, POS[, conj_type][, base_form]` |
+| Four or more columns with a numeric fourth column after a non-empty third column that is not a conjugation type | `Removed legacy TSV layout at line N: column 4 is a numeric cost; rows are surface, POS[, conj_type][, base_form]` |
 
-Its third field is a compatibility cost column. Suzume ignores the value; it cannot change matching priority. Write new dictionaries in TSV and use `conj_type` when inflection expansion is required.
+A malformed quoted field fails with `Invalid quoting at line N: <detail>`, where the detail is `unterminated quoted field` or `unexpected character after closing quote`. A row with a non-empty third column that is not a conjugation type and a non-empty fourth column fails with `Ambiguous non-empty TSV columns 3 and 4 at line N`.
 
 ## Runtime Loading
 
-Each successful call adds another source or binary dictionary to the same instance. The CLIs apply each repeatable `--dict` argument to the instance used by that command.
+Each successful call adds another source or binary dictionary to the same instance. The CLIs apply each repeatable `--dictionary` (`-d`) argument to the instance used by that command.
 
 ::: code-group
 
 ```typescript [JavaScript]
-import { Suzume } from '@libraz/suzume'
+import { Suzume, SuzumeError } from '@libraz/suzume'
 
 const suzume = await Suzume.create()
 const source = '生成AI\tNOUN\nもふる\tVERB\tGODAN_RA\n'
 
 try {
-  const expandedCount = suzume.loadUserDictionaryCount(source)
-  if (expandedCount === 0) {
-    throw new Error(suzume.lastError)
+  const expandedCount = suzume.loadUserDictionary(source)
+  console.log(expandedCount)
+} catch (error) {
+  if (error instanceof SuzumeError) {
+    console.error(error.message)
   }
+  throw error
 } finally {
   suzume.destroy()
 }
 ```
 
 ```python [Python]
-from suzume import Suzume
+from suzume import Suzume, SuzumeError
 
 source = "生成AI\tNOUN\nもふる\tVERB\tGODAN_RA\n"
 
 with Suzume() as suzume:
-    expanded_count = suzume.load_user_dict(source)
+    try:
+        expanded_count = suzume.load_user_dictionary(source)
+    except SuzumeError as error:
+        print(error)
+        raise
 ```
 
 ```go [Go]
 package main
 
 import (
+	"fmt"
 	"log"
 
 	"github.com/libraz/go-suzume"
@@ -185,45 +199,67 @@ func main() {
 	defer analyzer.Close()
 
 	source := []byte("生成AI\tNOUN\nもふる\tVERB\tGODAN_RA\n")
-	if _, err := analyzer.LoadUserDictionaryCount(source); err != nil {
+	expandedCount, err := analyzer.LoadUserDictionary(source)
+	if err != nil {
 		log.Fatal(err)
 	}
+	fmt.Println(expandedCount)
 }
 ```
 
 ```cpp [C++]
 #include "suzume/suzume.hpp"
 
-#include <cstddef>
+#include <iostream>
 
 int main() {
-  suzume::Tokenizer tokenizer;
-  const std::size_t expanded_count =
-      tokenizer.loadUserDictionaryCount("生成AI\tNOUN\nもふる\tVERB\tGODAN_RA\n");
-  return expanded_count == 0 ? 1 : 0;
+  auto tokenizer = suzume::Tokenizer::create();
+  if (!tokenizer) {
+    std::cerr << tokenizer.error().message << "\n";
+    return 1;
+  }
+  const auto expanded_count =
+      tokenizer->loadUserDictionary("生成AI\tNOUN\nもふる\tVERB\tGODAN_RA\n");
+  if (!expanded_count) {
+    std::cerr << expanded_count.error().message << "\n";
+    return 1;
+  }
+  std::cout << *expanded_count << "\n";
+  return 0;
 }
 ```
 
 ```c [C]
 #include "suzume/suzume_c.h"
+
+#include <stdio.h>
 #include <string.h>
 
 int main(void) {
   suzume_t tokenizer = suzume_create();
-  if (!tokenizer) return 1;
+  if (!tokenizer) {
+    fprintf(stderr, "%s\n", suzume_last_error());
+    return 1;
+  }
   const char* source = "生成AI\tNOUN\nもふる\tVERB\tGODAN_RA\n";
   const size_t expanded_count =
-      suzume_load_user_dict_count(tokenizer, source, strlen(source));
+      suzume_load_user_dictionary(tokenizer, source, strlen(source));
+  if (expanded_count == 0) {
+    fprintf(stderr, "%s\n", suzume_last_error());
+    suzume_destroy(tokenizer);
+    return 1;
+  }
+  printf("%zu\n", expanded_count);
   suzume_destroy(tokenizer);
-  return expanded_count == 0 ? 1 : 0;
+  return 0;
 }
 ```
 
 ```bash [CLI]
 # user.tsv contains the same tab-separated rows.
-# --dict is repeatable and also accepts compiled .dic files.
-suzume --dict user.tsv "生成AIで要約した"                 # Python wheel
-suzume-cli analyze --dict user.tsv "生成AIで要約した"     # native CLI
+# -d / --dictionary is repeatable and also accepts compiled .dic files.
+suzume --dictionary user.tsv "生成AIで要約した"                 # Python wheel
+suzume-cli analyze --dictionary user.tsv "生成AIで要約した"     # native CLI
 ```
 
 :::
@@ -232,14 +268,20 @@ suzume-cli analyze --dict user.tsv "生成AIで要約した"     # native CLI
 
 | Binding | Source dictionary result | Failure details |
 |---------|--------------------------|-----------------|
-| JavaScript | `loadUserDictionary()` returns `boolean`; `loadUserDictionaryCount()` returns the expanded-entry count | Read `lastError` / `lastErrorCode`, or use `loadUserDictionaryOrThrow()` |
-| Python | `load_user_dict()` returns the expanded-entry count | Raises `SuzumeError` |
-| Go | `LoadUserDictionary()` returns `error`; `LoadUserDictionaryCount()` returns `(int, error)` | The returned error includes the native message when available |
-| C++ | `loadUserDictionary()` returns `bool`; `loadUserDictionaryCount()` returns the expanded-entry count | Read `Tokenizer::lastError()` / `lastErrorCode()` |
-| C ABI | `suzume_load_user_dict()` returns `1` or `0`; `suzume_load_user_dict_count()` returns the expanded-entry count | Read `suzume_last_error()` / `suzume_last_error_code()` |
-| CLI | Exits nonzero when a dictionary cannot be loaded | Prints the load error to standard error |
+| JavaScript | `loadUserDictionary()` returns the installed-entry count | Throws `SuzumeError` (`code`, `operation`, `message`) |
+| Python | `load_user_dictionary()` returns the installed-entry count | Raises `SuzumeError` |
+| Go | `LoadUserDictionary()` returns `(int, error)` | `*suzume.Error` with `Code`, `Op`, and `Message` |
+| C++ | `loadUserDictionary()` returns `Expected<std::size_t>` | `error()` on the result carries `code`, `message`, and `operation` |
+| C ABI | `suzume_load_user_dictionary()` returns the installed-entry count | A return of `0` is a failure; read `suzume_last_error()` / `suzume_last_error_code()` |
+| CLI | Exits with status 1 when a dictionary cannot be loaded | Prints `<prog>: error: failed to load dictionary: <path>: <native text>` to standard error |
 
-The count APIs return `0` on failure. A successful source load always installs at least one entry. The count is measured after conjugation expansion and duplicate removal, not by counting source rows.
+The binary loaders (`loadBinaryDictionary()` and its equivalents) return the installed-entry count the same way. Failure is an exception or an error value in every binding except the C ABI, which returns `0`. A successful source load always installs at least one entry. The count is measured after conjugation expansion and duplicate removal, not by counting source rows.
+
+`message` is the native text unchanged. A malformed source is a parse error (code 4), and an empty source fails with `Empty dictionary data` (code 6, invalid input). Loading `生成AI,NOUN,5000` gives:
+
+```text
+Removed legacy CSV layout at line 1; use tab-separated rows
+```
 
 A failed source or binary load does not remove or replace dictionaries already installed on the instance. It also does not install the valid prefix of a source file. Successful loads remain additive until they are cleared or the instance is destroyed.
 
@@ -263,11 +305,11 @@ Warnings from runtime loads are appended to the instance's dictionary-warning li
 | Go | `DictionaryWarnings()` |
 | C++ | `Tokenizer::dictionaryWarnings()` |
 | C ABI | `suzume_dictionary_warning_count()` and `suzume_dictionary_warning()` |
-| Native CLI | Not printed for a `--dict` source file |
+| CLIs | Printed to standard error as `warning: <text>` after each `-d` / `--dictionary` load |
 
 `clearUserDictionaries()` and its equivalents clear runtime-load warnings but retain construction-time warnings.
 
-If every data row is skipped, the load fails because there are no loadable entries. Unknown POS values, empty required fields, invalid UTF-8, and malformed legacy CSV quoting also fail the whole load. Unexpected non-empty TSV columns reject the whole load; legacy CSV ignores columns after the fourth field.
+If every data row is skipped, the load fails because there are no loadable entries. Unknown POS values, empty required fields, invalid UTF-8, malformed quoting, and the [removed layouts](#removed-layouts) also fail the whole load. Unexpected non-empty columns after the fourth reject the whole load as well.
 
 ## Dictionary Layers {#dictionary-layers}
 
@@ -281,14 +323,14 @@ The skip options apply only when an instance is created. Clearing removes every 
 
 | Binding | Skip `core.dic` | Skip bundled `user.dic` | Clear caller-loaded dictionaries |
 |---------|-----------------|-------------------------|----------------------------------|
-| JavaScript | `skipCoreDictionary: true` | `skipUserDictionary: true` | `clearUserDictionaries()` |
-| Python | `skip_core_dictionary=True` | `skip_user_dictionary=True` | `clear_user_dictionaries()` |
-| Go | `ExtendedOptions.SkipCoreDictionary` | `ExtendedOptions.SkipUserDictionary` | `ClearUserDictionaries()`, which returns `error` |
-| C++ | `Options::skip_core_dictionary` | `Options::skip_user_dictionary` | `clearUserDictionaries()` |
-| C ABI | `skip_core_dictionary` in `suzume_extended_options_t` | `skip_user_dictionary` in `suzume_extended_options_t` | `suzume_clear_user_dictionaries(handle)` |
-| CLI | `--no-core-dict` | `--no-user-dict` | Not needed; dictionaries last for one invocation |
+| JavaScript | `skipCoreDictionary: true` | `skipBundledUserDictionary: true` | `clearUserDictionaries()` |
+| Python | `skip_core_dictionary=True` | `skip_bundled_user_dictionary=True` | `clear_user_dictionaries()` |
+| Go | `Options.SkipCoreDictionary` | `Options.SkipBundledUserDictionary` | `ClearUserDictionaries()`, which returns `error` |
+| C++ | `Options::skip_core_dictionary` | `Options::skip_bundled_user_dictionary` | `clearUserDictionaries()`, which returns `Expected<void>` |
+| C ABI | `skip_core_dictionary` in `suzume_options_t` | `skip_bundled_user_dictionary` in `suzume_options_t` | `suzume_clear_user_dictionaries(handle)` |
+| CLI | `--skip-core-dictionary` | `--skip-bundled-user-dictionary` | Not needed; dictionaries last for one invocation |
 
-`--no-user-dict` skips only the bundled `user.dic`; files passed with `--dict` still load.
+`--skip-bundled-user-dictionary` skips only the bundled `user.dic`; files passed with `--dictionary` still load.
 
 ## Verifying a Match
 
@@ -312,7 +354,7 @@ suzume-cli dict compile user.tsv   # writes user.dic
 
 <DiagramBinaryDictFlow />
 
-The C ABI loads the same bytes with `suzume_load_binary_dict()`. See [`dict` in the Native CLI reference](/docs/cli#dict) for the compiler and the file layout.
+The C ABI loads the same bytes with `suzume_load_binary_dictionary()`, which returns the installed-entry count. See [`dict` in the Native CLI reference](/docs/cli#dict) for the compiler and the file layout.
 
 ## Persistence
 

@@ -7,7 +7,7 @@ const { isJa } = useI18n()
 const rowTop = [64, 144, 224, 304]
 
 // Option names stay as identifiers in both languages; only prose is localized.
-const skips = ['', 'skipCoreDictionary', 'skipUserDictionary', '']
+const skips = ['', 'skipCoreDictionary', 'skipBundledUserDictionary', '']
 
 const m = computed(() =>
   isJa()
@@ -53,7 +53,7 @@ const m = computed(() =>
       <title id="fig-dict-layers-title">{{ m.desc }}</title>
       <!-- column heads -->
       <text class="fg-xs" x="32" y="40">{{ m.layerCol }}</text>
-      <text class="fg-xs" x="512" y="40">{{ m.skipCol }}</text>
+      <text class="fg-xs" x="488" y="40">{{ m.skipCol }}</text>
       <text class="fg-mxs" x="720" y="40">clearUserDictionaries()</text>
       <line class="fg-rule fg-rule--strong" x1="32" y1="56" x2="928" y2="56" />
       <!-- one row per layer -->
@@ -63,8 +63,8 @@ const m = computed(() =>
         <text class="fg-badge-t" x="48" :y="rowTop[i] + 41.5" text-anchor="middle">L{{ i + 1 }}</text>
         <text class="fg-t2" x="80" :y="rowTop[i] + 30">{{ r.h }}</text>
         <text :class="r.mono ? 'fg-mxs' : 'fg-s'" x="80" :y="rowTop[i] + 54">{{ r.sub }}</text>
-        <text v-if="skips[i]" class="fg-m" x="512" :y="rowTop[i] + 41">{{ skips[i] }}</text>
-        <text v-else class="fg-xs" x="512" :y="rowTop[i] + 41">—</text>
+        <text v-if="skips[i]" class="fg-m" x="488" :y="rowTop[i] + 41">{{ skips[i] }}</text>
+        <text v-else class="fg-xs" x="488" :y="rowTop[i] + 41">—</text>
         <rect :class="i === 3 ? 'fg-pill fg-pill--accent' : 'fg-pill'" x="720" :y="rowTop[i] + 22" width="96" height="28" rx="14" />
         <text :class="i === 3 ? 'fg-xs fg-accent' : 'fg-xs'" x="768" :y="rowTop[i] + 41" text-anchor="middle">{{ i === 3 ? m.removed : m.kept }}</text>
       </template>
