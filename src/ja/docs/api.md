@@ -16,26 +16,33 @@ description: "ブラウザ・Node.js・Deno・Bun 向け @libraz/suzume のリ�
 新しい Suzume インスタンスを作成します。
 
 ```typescript
-static async create(options?: SuzumeOptions & { wasmPath?: string }): Promise<Suzume>
+static async create(options?: SuzumeOptions & RuntimeOptions): Promise<Suzume>
 ```
+
+**`RuntimeOptions`:**
+
+| オプション | 型 | 既定 | 説明 |
+|-----------|------|---------|-------------|
+| `wasmPath` | `string` | `undefined` | `suzume.wasm` の URL またはパス。バンドラーがファイルを移動する場合に指定 |
+| `freshWasmModule` | `boolean` | `false` | 共有キャッシュを使わず、独立した WASM ランタイムを作成 |
 
 **`SuzumeOptions`:**
 
 | オプション | 型 | 既定 | 説明 |
 |-----------|------|---------|-------------|
-| `wasmPath` | `string` | `undefined` | WASM ファイルのカスタムパス |
-| `freshWasmModule` | `boolean` | `false` | 共有キャッシュを使わず、独立した WASM ランタイムを作成 |
 | `preserveVu` | `boolean` | `true` | ヴを保持（ビ等に正規化しない） |
 | `preserveCase` | `boolean` | `true` | 大文字小文字を保持（ASCII を小文字化しない） |
 | `preserveSymbols` | `boolean` | `false` | 句読点などの `SYMBOL` トークンを保持。絵文字や内容を持つ記号は、この設定にかかわらず `OTHER` として保持 |
 | `mode` | `'normal' \| 'search' \| 'split'` | `'normal'` | 解析モード。検索向けの分割には `search` または `split` を使用 |
 | `lemmatize` | `boolean` | `true` | 原形補正を適用。品詞と活用情報はこの設定にかかわらず計算 |
 | `mergeCompounds` | `boolean` | `false` | 連続する名詞複合を可能な範囲で結合 |
-| `skipUserDictionary` | `boolean` | `false` | 同梱ユーザー辞書の自動読み込みを省略 |
+| `skipBundledUserDictionary` | `boolean` | `false` | 同梱ユーザー辞書の自動読み込みを省略 |
 | `skipCoreDictionary` | `boolean` | `false` | 同梱 L2 コア辞書の自動読み込みを省略 |
-| `skipEnvConfig` | `boolean` | `false` | ネイティブのスコアラー設定用環境変数を無視 |
+| `skipEnvConfig` | `boolean` | `false` | ネイティブのスコアラー設定用環境変数を無視。WASM ビルドでは効果なし |
 | `reportScorerConfig` | `boolean` | `false` | スコアラー設定の診断情報を `dictionaryWarnings` に追加 |
-| `scorerOptions` | `string \| Record<string, unknown>` | `undefined` | 最優先で適用するスコアラー設定。JSON 文字列または JSON 化されるオブジェクト |
+| `scorerOptions` | `string \| Record<string, unknown> \| null` | `undefined` | 最優先で適用するスコアラー設定。JSON 文字列または JSON 化されるオブジェクト。`null` は指定なし |
+
+真偽値のオプションは型変換されず検証されます。`preserveVu: 'false'` は `invalid preserve_vu: "false" (expected a boolean)` を投げます。`mode` が `null` の場合や未知の値の場合も無効です。未知のオプションキーは実行時には無視され、TypeScript ではコンパイル時にエラーになります。無効なオプションはすべて `Suzume.create()` を `SuzumeError` で失敗させます（[エラーハンドリング](#エラーハンドリング)を参照）。
 
 通貨・単位記号、矢印、数学・技術記号、絵文字はテキストの内容を持つため、既定の解析でも `OTHER` として残ります。`preserveSymbols: true` は、`。` などの句読点もトークンとして必要な場合に指定します。
 
@@ -76,7 +83,7 @@ searchSuzume.destroy()
 
 `normal` モードでは `mergeCompounds` が名詞複合語の結合を制御します。`search` は結合を有効にし、`split` は無効にします。
 
-`scorerOptions` は作成時に検証されます。不正な JSON を渡すと `Suzume.create()` が失敗します。`reportScorerConfig: true` を指定すると、有効な設定が `dictionaryWarnings` に記録されます。WASM ビルドはネイティブのスコアラー環境変数を読み込まないため、このバインディングでは `skipEnvConfig` を指定しても動作は変わりません。
+`scorerOptions` は作成時に検証されます。不正な JSON 文字列を渡すと `Suzume.create()` が `SuzumeError`（`Parse`、operation は `create`）で失敗し、JSON 化できないオブジェクトを渡すと `invalid scorer_options: not serializable as JSON` で失敗します。`reportScorerConfig: true` を指定すると、有効な設定が `dictionaryWarnings` に記録されます。WASM ビルドはネイティブのスコアラー環境変数を読み込まないため、このバインディングでは `skipEnvConfig` は効果を持ちません。また WASM バインディングに `dataDirectory` オプションはなく、同梱辞書は常に WASM モジュール内のものを使います。
 
 #### 共有 WASM ランタイム
 
@@ -90,7 +97,7 @@ searchSuzume.destroy()
 
 ### `mode`
 
-辞書を読み直さずに解析モードを取得・変更します。
+辞書を読み直さずに解析モードを取得・変更します。モード名は小文字で、大文字小文字を区別します。それ以外の値は `SuzumeError`（`InvalidInput`）を投げ、メッセージは `invalid mode: "fast" (expected one of: normal, search, split)` のようになります。
 
 ```typescript
 get mode(): 'normal' | 'search' | 'split'
@@ -109,14 +116,14 @@ suzume.mode = 'split'
 日本語テキストを解析し、トークンの配列を返します。
 
 ```typescript
-analyze(text: string): Morpheme[]
+analyze(text: string): readonly Morpheme[]
 ```
 
 | パラメータ | 型 | 説明 |
 |-----------|------|-------------|
 | `text` | `string` | 解析する日本語テキスト |
 
-**戻り値:** `Morpheme[]`
+**戻り値:** `readonly Morpheme[]`
 
 **例:**
 ```typescript
@@ -140,8 +147,8 @@ const result = suzume.analyze('東京に行きました')
 
 ```typescript
 interface AnalysisResult {
-  normalizedText: string
-  morphemes: Morpheme[]
+  readonly normalizedText: string
+  readonly morphemes: readonly Morpheme[]
 }
 
 analyzeWithNormalizedText(text: string): AnalysisResult
@@ -173,15 +180,15 @@ for (const morpheme of morphemes) {
 検索インデックス、分類、コンテンツ分析用のタグを生成します。既定では内容語（名詞、動詞、形容詞、副詞）を返し、助詞、助動詞、形式名詞、低情報語を除外します。
 
 ```typescript
-generateTags(text: string, options?: TagOptions): Tag[]
+generateTags(text: string, options?: TagOptions): readonly Tag[]
 ```
 
 **`Tag`:**
 
 | プロパティ | 型 | 説明 |
 |----------|------|-------------|
-| `tag` | `string` | タグテキスト（`useLemma` 設定に応じて表層形または原形） |
-| `pos` | `string` | [品詞](/ja/docs/glossary#pos)（`NOUN`, `VERB`, `ADJ`, `ADV` 等） |
+| `tag` | `string` | タグテキスト（`useBaseForm` 設定に応じて表層形または原形） |
+| `pos` | `PosLabel` | [品詞](/ja/docs/glossary#pos)（`NOUN`, `VERB`, `ADJ`, `ADV` 等） |
 
 | パラメータ | 型 | 説明 |
 |-----------|------|-------------|
@@ -192,21 +199,22 @@ generateTags(text: string, options?: TagOptions): Tag[]
 
 | オプション | 型 | 既定 | 説明 |
 |-----------|------|---------|-------------|
-| `posFilter` | `readonly TagPosFilterName[]` | `undefined`（全て） | 抽出する品詞カテゴリ。空配列もフィルター可能な全カテゴリを含み、代名詞は `noun` に含まれます |
-| `pos` | `readonly TagPosFilterName[]` | `undefined` | `posFilter` の非推奨エイリアス。両方を指定した場合は `posFilter` を優先 |
+| `posFilter` | `TagPosLabel \| readonly TagPosLabel[]` | `undefined`（全て） | 抽出する品詞カテゴリ。名前 1 つまたは配列で指定します。`undefined`、`null`、空配列はフィルター可能な全カテゴリを含みます |
 | `excludeBasic` | `boolean` | `false` | ひらがなのみの原形を持つ基本動詞等を除外 |
-| `useLemma` | `boolean` | `true` | 表層形の代わりに[原形](/ja/docs/glossary#lemma)を使用 |
-| `minLength` | `number` | `2` | タグの最小文字数 |
-| `maxTags` | `number` | `0` | タグの最大数（0 = 無制限） |
-| `excludeParticles` | `boolean` | `true` | 助詞を除外 |
-| `excludeAuxiliaries` | `boolean` | `true` | 助動詞を除外 |
+| `useBaseForm` | `boolean` | `true` | 表層形の代わりに[原形](/ja/docs/glossary#lemma)を使用 |
+| `minLength` | `number` | `2` | タグの最小文字数。`0` から `4294967295` の整数 |
+| `maxTags` | `number` | `0` | タグの最大数（0 = 無制限）。`0` から `4294967295` の整数 |
+| `excludeParticles` | `boolean` | `true` | 助詞を除外。`posFilter` に `PARTICLE` を指定していない場合のみ適用 |
+| `excludeAuxiliaries` | `boolean` | `true` | 助動詞を除外。`posFilter` に `AUX` を指定していない場合のみ適用 |
 | `excludeFormalNouns` | `boolean` | `true` | こと、もの等の形式名詞を除外 |
 | `excludeLowInfo` | `boolean` | `true` | 低情報語を除外 |
 | `removeDuplicates` | `boolean` | `true` | 重複タグを削除 |
 
-`TagPosFilterName` は `'noun' | 'verb' | 'adjective' | 'adverb' | 'particle' | 'auxiliary'` です。タグジェネレーターが対象にするのは、名詞（代名詞を含む）、動詞、形容詞、副詞、助詞、助動詞です。フィルターが空でも、接続詞、記号などその他の品詞は除外されます。空でない `posFilter` は、対象品詞に対する追加のホワイトリストとして働きます。代名詞は `excludeLowInfo` で除外される場合があります。未知の名前を渡すと `Error` が発生します。助詞または助動詞を含めるには、対応する除外オプションも無効にします。
+`TagPosLabel` は `'NOUN' | 'VERB' | 'ADJ' | 'ADV' | 'PARTICLE' | 'AUX'` で、パッケージのエントリから公開されています（`import type { TagPosLabel } from '@libraz/suzume'`）。名前は大文字小文字を区別して完全一致させる必要があり、`NOUN` を指定すると `PRON` も含まれます。タグジェネレーターが対象にするのは、名詞（代名詞を含む）、動詞、形容詞、副詞、助詞、助動詞です。フィルターが空でも、接続詞、記号などその他の品詞は除外されます。空でない `posFilter` は、対象品詞に対する追加のホワイトリストとして働きます。代名詞は `excludeLowInfo` で除外される場合があります。`PARTICLE` や `AUX` を指定すると、`excludeParticles` と `excludeAuxiliaries` が既定で `true` でも、助詞や助動詞が返されます。
 
-**戻り値:** `Tag[]`
+無効な値は呼び出し全体を `SuzumeError`（`InvalidInput`）で失敗させ、メッセージには受け付ける名前が並びます。例: `invalid pos_filter: "adjective" (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)`。`minLength` や `maxTags` に小数、`NaN`、負数を渡すと `invalid min_length: 2.5 (expected an integer from 0 to 4294967295)` のように失敗します。
+
+**戻り値:** `readonly Tag[]`
 
 **例:**
 
@@ -219,16 +227,14 @@ const tags = suzume.generateTags('東京スカイツリーに行きました')
 
 // 名詞のみ
 const nouns = suzume.generateTags('美しい花が静かに咲いている', {
-  posFilter: ['noun'],
+  posFilter: ['NOUN'],
   minLength: 1,
 })
 // [{ tag: '花', pos: 'NOUN' }]
 
 // 助詞と助動詞
 const functionWords = suzume.generateTags('花が咲きます', {
-  posFilter: ['particle', 'auxiliary'],
-  excludeParticles: false,
-  excludeAuxiliaries: false,
+  posFilter: ['PARTICLE', 'AUX'],
   minLength: 1,
 })
 // [{ tag: 'が', pos: 'PARTICLE' },
@@ -273,15 +279,15 @@ const top3 = suzume.generateTags('東京タワーと東京スカイツリーを�
 
 | 手順 | フィルター | 動作 |
 |----:|-----------|------|
-| 1 | 助詞 | `excludeParticles` が `true` の場合に除外（既定） |
-| 2 | 助動詞 | `excludeAuxiliaries` が `true` の場合に除外（既定） |
+| 1 | 助詞 | `excludeParticles` が `true` の場合に除外（既定）。ただし空でない `posFilter` で `PARTICLE` を指定した場合を除く |
+| 2 | 助動詞 | `excludeAuxiliaries` が `true` の場合に除外（既定）。ただし空でない `posFilter` で `AUX` を指定した場合を除く |
 | 3 | 形式名詞 | `excludeFormalNouns` が `true` の場合に除外（既定） |
 | 4 | 低情報語 | `excludeLowInfo` が `true` の場合に除外（既定） |
 | 5 | 接続詞 | 常に除外 |
 | 6 | 記号 | 常に除外 |
-| 7 | 品詞フィルター | `posFilter` が空でない場合は一致するカテゴリのみ通過。空または未指定でも、名詞（代名詞を含む）、動詞、形容詞、副詞、助詞、助動詞だけが対象 |
+| 7 | 品詞フィルター | `posFilter` が空でない場合は一致するカテゴリのみ通過し、指定した品詞は助詞・助動詞の除外も免れる。空または未指定でも、名詞（代名詞を含む）、動詞、形容詞、副詞、助詞、助動詞だけが対象 |
 | 8 | 基本語 | `excludeBasic: true` の場合、ひらがなのみの原形を持つ語を除外 |
-| 9 | タグ文字列 | `useLemma` に従って原形または表層形を選択 |
+| 9 | タグ文字列 | `useBaseForm` に従って原形または表層形を選択 |
 | 10 | 最小文字数 | Unicode 文字数が `minLength` 未満のタグを除外 |
 | 11 | 重複排除 | `removeDuplicates` が `true` の場合に重複タグを削除 |
 | 12 | 結果数 | `maxTags` 件で生成を終了。`0` は無制限 |
@@ -292,59 +298,37 @@ const top3 = suzume.generateTags('東京タワーと東京スカイツリーを�
 
 ### `loadUserDictionary(data)`
 
-解析器にソース形式の[ユーザー辞書](/ja/docs/glossary#user-dictionary)エントリを追加します。`clearUserDictionaries()` を呼ぶまで、読み込み内容は累積します。
+解析器にソース形式の[ユーザー辞書](/ja/docs/glossary#user-dictionary)エントリを追加します。`clearUserDictionaries()` を呼ぶまで、読み込み内容は累積します。読み込みに失敗しても、それ以前に読み込んだ辞書は残ります。
 
 ```typescript
-loadUserDictionary(data: string): boolean
+loadUserDictionary(data: string): number
 ```
 
 | パラメータ | 型 | 説明 |
 |-----------|------|-------------|
-| `data` | `string` | 現行 TSV 形式の辞書エントリ。従来の CSV も読み込み可能 |
+| `data` | `string` | TSV 形式の辞書エントリ |
 
-**戻り値:** `boolean` — 展開後のエントリを 1 件以上登録できた場合は `true`。
+**戻り値:** `number` — 登録した展開後エントリの件数。常に 1 以上です。活用形を展開するため、1 行から複数のエントリが登録されることがあり、件数は行数を上回る場合があります。
 
-**現行形式:** `surface<TAB>POS[<TAB>conj_type][<TAB>lemma]`。`conj_type` は省略可能で、活用形を展開させる場合に指定します。3 列目が既知の活用型でなければ原形として扱います。完全な形式は[ユーザー辞書](/ja/docs/user-dictionary)を参照してください。
+**例外:** ソースを読み込めない場合（空のテキストやエントリのないテキストを含む）は、ネイティブ側のコードとメッセージを持つ `SuzumeError`（operation は `load_user_dictionary`）を投げます。読み飛ばした行や展開処理の致命的でない診断は `dictionaryWarnings` に追加されます。
+
+**形式:** `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`。`conj_type` は省略可能で、活用形を展開させる場合に指定します。3 列目が既知の活用型でなければ原形として扱います。3 列目が数値の場合はエラーです。数値の原形を使うには、3 列目を空にして 4 列目に書きます。カンマ区切りの行や旧 4 列形式の行は `Parse` エラーになります。完全な形式は[ユーザー辞書](/ja/docs/user-dictionary)を参照してください。
 
 **例:**
 ```typescript
 // 単一エントリ
-suzume.loadUserDictionary('ChatGPT\tNOUN\n')
+suzume.loadUserDictionary('ChatGPT\tNOUN\n') // 1
 
 // 複数エントリ
 suzume.loadUserDictionary(`
 ChatGPT	NOUN
 スカイツリー	NOUN
 DeepL	NOUN
-`)
+`) // 3
 
-// 活用するエントリ
-suzume.loadUserDictionary('検査する\tVERB\tSURU\n')
+// 活用するエントリ: 件数には展開後の活用形も含まれる
+suzume.loadUserDictionary('検査する\tVERB\tSURU\n') // 7
 ```
-
----
-
-### `loadUserDictionaryCount(data)`
-
-ソース辞書を読み込み、登録した展開後エントリの件数を返します。
-
-```typescript
-loadUserDictionaryCount(data: string): number
-```
-
-活用形を展開するため、1 行から複数のエントリが登録されることがあります。`0` は読み込み失敗です。`lastError` と `lastErrorCode` を確認するか、`loadUserDictionaryOrThrow()` を使ってください。読み飛ばした行や展開処理の致命的でない診断は `dictionaryWarnings` に追加されます。
-
----
-
-### `loadUserDictionaryOrThrow(data)`
-
-ソース形式のユーザー辞書を読み込み、エントリを 1 件も登録できなければ C API の詳細を持つ `SuzumeError` を投げます。
-
-```typescript
-loadUserDictionaryOrThrow(data: string): void
-```
-
-セットアップ処理やテストで、不正な辞書を即座に失敗させたい場合に使います。
 
 ---
 
@@ -353,14 +337,16 @@ loadUserDictionaryOrThrow(data: string): void
 コンパイル済みバイナリ辞書（`.dic`）を実行時に追加します。バイナリ辞書とソース辞書の読み込み内容は累積します。
 
 ```typescript
-loadBinaryDictionary(data: Uint8Array): boolean
+loadBinaryDictionary(data: Uint8Array): number
 ```
 
 | パラメータ | 型 | 説明 |
 |-----------|------|-------------|
 | `data` | `Uint8Array` | バイナリ辞書データ（.dic 形式） |
 
-**戻り値:** `boolean` — 成功時 `true`
+**戻り値:** `number` — 登録したエントリの件数。常に 1 以上です。
+
+**例外:** バイト列を読み込めない場合は、コード `DictionaryLoadFailed` とネイティブ側のメッセージ（例: `Dictionary file too small`）を持つ `SuzumeError` を投げます。
 
 **例:**
 ```typescript
@@ -381,19 +367,9 @@ suzume.loadBinaryDictionary(browserDictData)
 
 ---
 
-### `loadBinaryDictionaryOrThrow(data)`
-
-コンパイル済みバイナリ辞書を読み込み、失敗時に C API 由来の詳細を含むエラーを投げます。
-
-```typescript
-loadBinaryDictionaryOrThrow(data: Uint8Array): void
-```
-
----
-
 ### `clearUserDictionaries()`
 
-呼び出し元が読み込んだ辞書と、その読み込み時に記録された警告を削除します。自動読み込みされた同梱ユーザー辞書があれば、その辞書は残ります。
+呼び出し元が読み込んだ辞書と、その読み込み時に記録された警告を削除します。自動読み込みされた同梱ユーザー辞書があれば、その辞書は残ります。`destroy()` の後に呼ぶと `SuzumeError`（operation は `clear_user_dictionaries`）を投げます。
 
 ```typescript
 clearUserDictionaries(): void
@@ -413,23 +389,6 @@ get hasCoreDictionary(): boolean
 
 ---
 
-### `version`
-
-Suzume のバージョン文字列を取得します。
-
-```typescript
-get version(): string
-```
-
-**例:**
-```typescript
-console.log(suzume.version) // SemVer 文字列
-```
-
-このゲッターは解析ハンドルを必要とせず、`destroy()` 後も利用できます。
-
----
-
 ### `version(options?)`
 
 解析ハンドルを作成せずにバージョンを返します。
@@ -442,47 +401,22 @@ console.log(current) // SemVer 文字列
 ```
 
 ```typescript
-function version(options?: {
-  wasmPath?: string
-  freshWasmModule?: boolean
-}): Promise<string>
+function version(options?: RuntimeOptions): Promise<string>
 ```
 
-WASM ランタイムを作成または取得するため、この関数は非同期です。
-
----
-
-### `lastError`
-
-現在のスレッドにおける最後の C API エラーを返します。直前の C API 呼び出しが成功していれば空文字列です。
-
-```typescript
-get lastError(): string
-```
-
-`false` または `0` を返したメソッドの直後に読み取ってください。後続の C API 呼び出しで内容が置き換わる場合があります。
-
----
-
-### `lastErrorCode`
-
-最後に失敗した C ABI 呼び出しの安定したエラーカテゴリを返します。
-
-```typescript
-get lastErrorCode(): ErrorCode
-```
+WASM ランタイムを作成または取得するため、この関数は非同期です。モジュールを読み込めない場合は `SuzumeError`（`Internal`、operation は `version`）で reject されます。
 
 ---
 
 ### `dictionaryWarnings`
 
-この解析器に記録された、処理を中断しない診断情報を返します。
+この解析器に記録された、処理を中断しない診断情報を返します。なければ空配列です。
 
 ```typescript
-get dictionaryWarnings(): string[]
+get dictionaryWarnings(): readonly string[]
 ```
 
-配列には、作成時の辞書読み込み診断、任意のスコアラー設定診断、読み飛ばした行や展開後の重複など、読み込みに成功したソース辞書の警告が入ります。`clearUserDictionaries()` は呼び出し元が読み込んだソース辞書の警告を削除しますが、作成時の診断は残します。致命的な読み込み失敗は、メソッドの戻り値または例外と、`lastError` / `lastErrorCode` で確認します。
+配列には、作成時の辞書読み込み診断、任意のスコアラー設定診断、読み飛ばした行や展開後の重複など、読み込みに成功したソース辞書の警告が入ります。`clearUserDictionaries()` は呼び出し元が読み込んだソース辞書の警告を削除しますが、作成時の診断は残します。致命的な読み込み失敗は、読み込みメソッドが投げる `SuzumeError` として必ず報告されます。
 
 ---
 
@@ -494,7 +428,7 @@ get dictionaryWarnings(): string[]
 wasmMemoryBytes(): number
 ```
 
-共有ランタイム上のインスタンスは、同じ線形メモリのサイズを返します。
+共有ランタイム上のインスタンスは、同じ線形メモリのサイズを返します。`destroy()` の後に呼ぶと `SuzumeError` を投げます。
 
 ---
 
@@ -506,7 +440,7 @@ wasmMemoryBytes(): number
 destroy(): void
 ```
 
-使い終わったインスタンスでは明示的に呼び出してください。呼ばなかった場合の挙動は[メモリ管理](#メモリ管理)を参照してください。
+`destroy()` の後は、ハンドルを必要とするすべてのメンバー（`analyze`、`analyzeWithNormalizedText`、`generateTags`、辞書メソッド、`mode`、`dictionaryWarnings`、`hasCoreDictionary`、`wasmMemoryBytes`）がコード `InvalidInput`、メッセージ `Suzume instance has been released` の `SuzumeError` を投げます。`destroy()` 自体は何度呼んでも安全です。使い終わったインスタンスでは明示的に呼び出してください。呼ばなかった場合の挙動は[メモリ管理](#メモリ管理)を参照してください。
 
 **例:**
 ```typescript
@@ -523,23 +457,23 @@ suzume.destroy() // 即座にリソースを解放
 
 ```typescript
 interface Morpheme {
-  surface: string      // 表層形（テキスト中の表記）
-  pos: string          // 品詞（英語）
-  baseForm: string     // 原形
-  posJa: string        // 品詞（日本語）
-  conjType: string | null  // 活用型。該当なしなら null
-  conjForm: string | null  // 活用形。活用しない場合は null
-  extendedPos: string  // 安定した拡張品詞コード（例: "VERB_連用"）
-  start: number        // 正規化後テキスト内の開始位置（Unicode コードポイント単位）
-  end: number          // 正規化後テキスト内の終了位置（Unicode コードポイント単位）
-  startUtf16: number   // JavaScript UTF-16 単位の開始位置
-  endUtf16: number     // JavaScript UTF-16 単位の終了位置
-  isUserDict: boolean
-  isFormalNoun: boolean
-  isLowInfo: boolean
-  isUnknown: boolean
-  isFromDictionary: boolean
-  score: number
+  readonly surface: string      // 表層形（テキスト中の表記）
+  readonly pos: PosLabel        // 品詞（英語）
+  readonly baseForm: string     // 原形
+  readonly posJa: string        // 品詞（日本語）
+  readonly conjType: string | null  // 活用型。該当なしなら null
+  readonly conjForm: string | null  // 活用形。活用しない場合は null
+  readonly extendedPos: string  // 安定した拡張品詞コード（例: "VERB_連用"）
+  readonly start: number        // 正規化後テキスト内の開始位置（Unicode コードポイント単位）
+  readonly end: number          // 正規化後テキスト内の終了位置（Unicode コードポイント単位）
+  readonly startUtf16: number   // JavaScript UTF-16 単位の開始位置
+  readonly endUtf16: number     // JavaScript UTF-16 単位の終了位置
+  readonly isUserDict: boolean
+  readonly isFormalNoun: boolean
+  readonly isLowInfo: boolean
+  readonly isUnknown: boolean
+  readonly isFromDictionary: boolean
+  readonly score: number
 }
 ```
 
@@ -548,7 +482,7 @@ interface Morpheme {
 | プロパティ | 型 | 説明 | 例 |
 |----------|------|-------------|---------|
 | `surface` | `string` | テキスト中の表層形 | `"食べ"` |
-| `pos` | `string` | [品詞](/ja/docs/glossary#pos)（英語） | `"VERB"` |
+| `pos` | `PosLabel` | [品詞](/ja/docs/glossary#pos)（英語） | `"VERB"` |
 | `baseForm` | `string` | [原形](/ja/docs/glossary#lemma) | `"食べる"` |
 | `posJa` | `string` | 品詞（日本語） | `"動詞"` |
 | `conjType` | `string \| null` | [活用型](/ja/docs/glossary#conjugation-type) | `"一段"` |
@@ -568,6 +502,8 @@ interface Morpheme {
 `conjType` と `conjForm` は、活用しないトークン（名詞、助詞など）では `null` です。活用するトークンでも `null` や一部のみの設定になることがあります。たとえば形容詞 `美しかっ` は `conjForm` が `連用形` ですが `conjType` は `null` で、`見ている` の助動詞 `いる`（`AUX_継続`）も `conjForm` は `終止形` ですが `conjType` は `null` です。`conjType` が `null` でも活用しないとは限らないため、形の判断には `pos`、`extendedPos`、`conjForm` を使ってください。
 
 ### 品詞一覧（pos）
+
+`PosLabel` は以下の `pos` 値のユニオン型で、`Morpheme.pos` と `Tag.pos` の型です。
 
 | `pos` | `posJa` | 説明 |
 |-------|---------|-------------|
@@ -717,25 +653,37 @@ interface Morpheme {
 
 ## エラーハンドリング
 
-ネイティブ側の失敗は `Error` を継承した `SuzumeError` で表され、安定した `ErrorCode` を持ちます。
+パッケージが投げるエラーはすべて `Error` を継承した `SuzumeError` です。安定した `code`、エラーを起こした呼び出しを示す `operation`、ほかのエラーをラップする場合は `cause` を持ちます。ネイティブ側の失敗ではライブラリ自身のメッセージをそのまま使い、パッケージが接頭辞を付け足すことはありません。
 
 ```typescript
-enum ErrorCode {
-  Success = 0,
-  InvalidUtf8 = 1,
-  DictionaryLoadFailed = 2,
-  FileNotFound = 3,
-  Parse = 4,
-  OutOfMemory = 5,
-  InvalidInput = 6,
-  Internal = 7,
-}
+const ErrorCode = {
+  Success: 0,
+  InvalidUtf8: 1,
+  DictionaryLoadFailed: 2,
+  FileNotFound: 3,
+  Parse: 4,
+  OutOfMemory: 5,
+  InvalidInput: 6,
+  Internal: 7,
+  Unknown: 255,
+} as const
+type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]
 
 class SuzumeError extends Error {
   readonly code: ErrorCode
-  constructor(message: string, code?: ErrorCode)
+  readonly operation?: SuzumeOperation
+  readonly cause?: unknown
+  constructor(
+    message: string,
+    code: number = ErrorCode.Internal,
+    options?: { operation?: SuzumeOperation; cause?: unknown },
+  )
 }
 ```
+
+`ErrorCode` は通常のオブジェクトとユニオン型であり、数値から名前への逆引きはできません。`error.code` を読み、名前付きの定数と比較してください。0 から 7 は C ABI に対応し、`Unknown`（255）はバインディング用に予約されています。コンストラクターに渡したそれ以外の数値は `Unknown` になります。
+
+`operation` は、他のバインディングと共通の snake_case の `SuzumeOperation` トークンのいずれかです。`create`、`analyze`、`generate_tags`、`load_user_dictionary`、`load_binary_dictionary`、`clear_user_dictionaries`、`mode`、`version`、`dictionary_warnings`、`has_core_dictionary`、`wasm_memory_bytes` があります。セッターはゲッターと同じトークンを持つため、不正な `mode` を代入した場合は `mode` が報告されます。
 
 ```typescript
 import { ErrorCode, Suzume, SuzumeError } from '@libraz/suzume'
@@ -745,8 +693,9 @@ try {
   suzume = await Suzume.create()
   suzume.analyze('\uD800') // 対になっていない UTF-16 サロゲート
 } catch (error) {
-  if (error instanceof SuzumeError) {
-    console.error(ErrorCode[error.code], error.message)
+  if (error instanceof SuzumeError && error.code === ErrorCode.InvalidInput) {
+    console.error(error.operation, error.message)
+    // analyze invalid text: contains an unpaired surrogate
   }
 } finally {
   suzume?.destroy()
@@ -755,10 +704,12 @@ try {
 
 | 状況 | 結果 |
 |------|------|
-| `Suzume.create()`、`analyze()`、`analyzeWithNormalizedText()`、`generateTags()`、辞書読み込みの `OrThrow` メソッド、モード変更、`clearUserDictionaries()` でネイティブ側が失敗した | `SuzumeError` を投げる |
-| `OrThrow` のない辞書メソッドでネイティブ側の辞書読み込みが失敗した | `false` または `0` を返す。詳細は `lastError` と `lastErrorCode` で確認 |
-| 辞書テキストや `scorerOptions` のキー・文字列値を含め、対になっていない UTF-16 サロゲートを含むテキスト引数を渡した | `InvalidUtf8` の `SuzumeError` を投げる（JavaScript 側の検証） |
-| `destroy()` の後に、有効なハンドルを必要とするメソッドを呼んだ | 例外を投げる |
+| 無効なオプションや引数: 未知の `mode` や品詞名、範囲外のサイズ、真偽値でないフラグ、不正な `scorerOptions`、文字列でないテキスト、対になっていない UTF-16 サロゲートを含むテキスト（辞書テキストや `scorerOptions` のキー・文字列値を含む） | `InvalidInput` の `SuzumeError` を投げる。メッセージにはオプション名と受け付ける値が含まれる。例: `invalid text: 123 (expected a string)` |
+| `Suzume.create()`、`analyze()`、`analyzeWithNormalizedText()`、`generateTags()`、辞書メソッド、モード変更、`clearUserDictionaries()` でネイティブ側が失敗した | ネイティブ側のコードとメッセージを持つ `SuzumeError` を投げる |
+| WASM モジュールを読み込めない | `Suzume.create()` または `version()` が `SuzumeError`（`Internal`、operation は `create` または `version`）で reject される。読み込み時のエラーは `cause` に入る |
+| `destroy()` の後に、有効なハンドルを必要とするメソッドを呼んだ | `InvalidInput` で、メッセージが `Suzume instance has been released` の `SuzumeError` を投げる |
+
+`instanceof SuzumeError` はオプションのエラーも捕捉するため、呼び出し側の誤りとネイティブ側の失敗は `code` で区別してください。
 
 ::: danger WebAssembly のメモリ不足
 メモリ確保に失敗すると、通常の `OutOfMemory` を返さず WASM ランタイムが停止します。回復可能な `SuzumeError` の経路には入らず、停止したランタイムは再利用できません。既定では複数のインスタンスがランタイムを共有するため、同じランタイム上のほかのハンドルも使えなくなります。長い文書は分割して処理してください。障害をランタイム単位で分離する必要がある場合は `freshWasmModule: true` を使います。
@@ -768,7 +719,9 @@ try {
 
 ## メモリ管理
 
-Suzume は JavaScript ヒープの外にある WebAssembly 線形メモリにメモリを確保します。GC からどちら側が見えるかは[共有 WASM ランタイム](#共有-wasm-ランタイム) の図を参照してください。Node.js では、WASM メモリは V8 のヒープ使用量に反映されません。`destroy()` を呼ばずに多くのハンドルを作成すると、GC が負荷を検知できず、`FinalizationRegistry` による解放も遅れるため、メモリ使用量が増える場合があります。サーバーサイドのコードでは特に、`destroy()` を明示的に呼び出してください。
+Suzume は JavaScript ヒープの外にある WebAssembly 線形メモリにメモリを確保します。GC からどちら側が見えるかは[共有 WASM ランタイム](#共有-wasm-ランタイム) の図を参照してください。Node.js では、WASM メモリは V8 のヒープ使用量に反映されません。`destroy()` を呼ばずに多くのハンドルを作成すると、GC が負荷を検知できず、`FinalizationRegistry` による解放も遅れるため、メモリ使用量が増える場合があります。解放の契約は `destroy()` であり、`FinalizationRegistry` は保険にすぎません。サーバーサイドのコードでは特に、`destroy()` を明示的に呼び出してください。
+
+インスタンスへの呼び出しはすべて同期的に完了まで実行されるため、1 つの JavaScript スレッド内では 1 つのインスタンスを自由に共有できます。Worker ごとに専用のインスタンスが必要です。WebAssembly モジュールは、それを読み込んだスレッドに属するためです。
 
 ```typescript
 // 使用後にクリーンアップ

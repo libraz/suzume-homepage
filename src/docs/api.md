@@ -16,26 +16,33 @@ The main class for Japanese tokenization.
 Creates a new Suzume instance.
 
 ```typescript
-static async create(options?: SuzumeOptions & { wasmPath?: string }): Promise<Suzume>
+static async create(options?: SuzumeOptions & RuntimeOptions): Promise<Suzume>
 ```
+
+**`RuntimeOptions`:**
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `wasmPath` | `string` | `undefined` | URL or path of `suzume.wasm`, for bundlers that move it |
+| `freshWasmModule` | `boolean` | `false` | Instantiate an isolated WASM runtime instead of using the shared cached runtime |
 
 **`SuzumeOptions`:**
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `wasmPath` | `string` | `undefined` | Custom path to WASM file |
-| `freshWasmModule` | `boolean` | `false` | Instantiate an isolated WASM runtime instead of using the shared cached runtime |
 | `preserveVu` | `boolean` | `true` | Preserve ヴ (don't normalize to ビ etc.) |
 | `preserveCase` | `boolean` | `true` | Preserve case (don't lowercase ASCII) |
 | `preserveSymbols` | `boolean` | `false` | Preserve punctuation-like `SYMBOL` tokens; emoji and content-bearing symbols remain `OTHER` regardless of this option |
 | `mode` | `'normal' \| 'search' \| 'split'` | `'normal'` | Analysis mode. Use `search` or `split` for search-oriented segmentation |
-| `lemmatize` | `boolean` | `true` | Apply lemma correction; POS and conjugation annotations are computed either way |
+| `lemmatize` | `boolean` | `true` | Correct base forms after analysis; POS and conjugation annotations are computed either way |
 | `mergeCompounds` | `boolean` | `false` | Merge consecutive noun compounds where possible |
-| `skipUserDictionary` | `boolean` | `false` | Skip automatic loading of the bundled user dictionary |
+| `skipBundledUserDictionary` | `boolean` | `false` | Skip automatic loading of the bundled user dictionary |
 | `skipCoreDictionary` | `boolean` | `false` | Skip automatic loading of the bundled L2 core dictionary |
-| `skipEnvConfig` | `boolean` | `false` | Ignore native scorer configuration environment variables |
+| `skipEnvConfig` | `boolean` | `false` | Ignore native scorer configuration environment variables; has no effect in the WASM build |
 | `reportScorerConfig` | `boolean` | `false` | Add scorer configuration diagnostics to `dictionaryWarnings` |
-| `scorerOptions` | `string \| Record<string, unknown>` | `undefined` | Final-priority scorer overrides, supplied as JSON text or an object serialized to JSON |
+| `scorerOptions` | `string \| Record<string, unknown> \| null` | `undefined` | Final-priority scorer overrides, supplied as JSON text or an object serialized to JSON; `null` means none |
+
+Boolean options are validated, not coerced: `preserveVu: 'false'` throws `invalid preserve_vu: "false" (expected a boolean)`. A `null` or unrecognized `mode` is invalid as well. Unknown option keys are ignored at runtime, while TypeScript rejects them at compile time. Every invalid option rejects `Suzume.create()` with a `SuzumeError` (see [Error Handling](#error-handling)).
 
 Currency and unit signs, arrows, mathematical or technical marks, and emoji carry text content, so the default analysis keeps them as `OTHER`. Set `preserveSymbols: true` only when punctuation-like tokens such as `。` must also appear in the result.
 
@@ -76,7 +83,7 @@ The `mode` option controls how text is segmented:
 
 In `normal` mode, `mergeCompounds` controls noun-compound merging. `search` enables merging, while `split` disables it.
 
-`scorerOptions` is validated during construction, and malformed JSON makes `Suzume.create()` reject. `reportScorerConfig: true` records the active configuration in `dictionaryWarnings`. The WASM build does not read the native scorer environment layer, so `skipEnvConfig` has no additional effect in this binding.
+`scorerOptions` is validated during construction. Malformed JSON text rejects `Suzume.create()` with a `SuzumeError` (`Parse`, operation `create`), and an object that cannot be serialized fails with `invalid scorer_options: not serializable as JSON`. `reportScorerConfig: true` records the active configuration in `dictionaryWarnings`. The WASM build does not read the native scorer environment layer, so `skipEnvConfig` has no effect in this binding. The WASM binding has no `dataDirectory` option; the bundled dictionaries are always the ones inside the WASM module.
 
 #### Shared WASM runtime
 
@@ -90,7 +97,7 @@ Set `freshWasmModule: true` when an instance must have an isolated runtime. The 
 
 ### `mode`
 
-Reads or changes the analysis mode without reloading dictionaries.
+Reads or changes the analysis mode without reloading dictionaries. Mode names are case-sensitive and lowercase; any other value throws a `SuzumeError` (`InvalidInput`) such as `invalid mode: "fast" (expected one of: normal, search, split)`.
 
 ```typescript
 get mode(): 'normal' | 'search' | 'split'
@@ -109,14 +116,14 @@ suzume.mode = 'split'
 Analyzes Japanese text and returns an array of tokens.
 
 ```typescript
-analyze(text: string): Morpheme[]
+analyze(text: string): readonly Morpheme[]
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `text` | `string` | Japanese text to analyze |
 
-**Returns:** `Morpheme[]`
+**Returns:** `readonly Morpheme[]`
 
 **Example:**
 ```typescript
@@ -140,8 +147,8 @@ Analyzes text and returns both the morphemes and the exact normalized string the
 
 ```typescript
 interface AnalysisResult {
-  normalizedText: string
-  morphemes: Morpheme[]
+  readonly normalizedText: string
+  readonly morphemes: readonly Morpheme[]
 }
 
 analyzeWithNormalizedText(text: string): AnalysisResult
@@ -173,15 +180,15 @@ Offsets refer to the [normalized](/docs/glossary#normalization) text, which may 
 Generates tags for search indexing, classification, and content analysis. By default it returns content words (nouns, verbs, adjectives, and adverbs) while filtering out particles, auxiliaries, formal nouns, and low-information words.
 
 ```typescript
-generateTags(text: string, options?: TagOptions): Tag[]
+generateTags(text: string, options?: TagOptions): readonly Tag[]
 ```
 
 **`Tag`:**
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `tag` | `string` | Tag text (surface or lemma depending on `useLemma`) |
-| `pos` | `string` | [Part of speech](/docs/glossary#pos) (`NOUN`, `VERB`, `ADJ`, `ADV`, etc.) |
+| `tag` | `string` | Tag text (surface or base form depending on `useBaseForm`) |
+| `pos` | `PosLabel` | [Part of speech](/docs/glossary#pos) (`NOUN`, `VERB`, `ADJ`, `ADV`, etc.) |
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -192,21 +199,22 @@ generateTags(text: string, options?: TagOptions): Tag[]
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `posFilter` | `readonly TagPosFilterName[]` | `undefined` (all) | POS categories to include; an empty array also includes every filterable category, with pronouns included in `noun` |
-| `pos` | `readonly TagPosFilterName[]` | `undefined` | Deprecated alias for `posFilter`; `posFilter` wins when both are present |
-| `excludeBasic` | `boolean` | `false` | Exclude basic verbs/words with hiragana-only lemma |
-| `useLemma` | `boolean` | `true` | Use the [lemma](/docs/glossary#lemma) instead of the surface form |
-| `minLength` | `number` | `2` | Minimum tag length in characters |
-| `maxTags` | `number` | `0` | Maximum number of tags (0 = unlimited) |
-| `excludeParticles` | `boolean` | `true` | Exclude particles |
-| `excludeAuxiliaries` | `boolean` | `true` | Exclude auxiliaries |
+| `posFilter` | `TagPosLabel \| readonly TagPosLabel[]` | `undefined` (all) | POS categories to include, as one name or an array; `undefined`, `null` and an empty array include every filterable category |
+| `excludeBasic` | `boolean` | `false` | Exclude basic verbs/words with hiragana-only base form |
+| `useBaseForm` | `boolean` | `true` | Use the [base form](/docs/glossary#lemma) instead of the surface form |
+| `minLength` | `number` | `2` | Minimum tag length in characters; an integer from `0` to `4294967295` |
+| `maxTags` | `number` | `0` | Maximum number of tags (0 = unlimited); an integer from `0` to `4294967295` |
+| `excludeParticles` | `boolean` | `true` | Exclude particles; applies only when `PARTICLE` is not named in `posFilter` |
+| `excludeAuxiliaries` | `boolean` | `true` | Exclude auxiliaries; applies only when `AUX` is not named in `posFilter` |
 | `excludeFormalNouns` | `boolean` | `true` | Exclude formal nouns such as こと and もの |
 | `excludeLowInfo` | `boolean` | `true` | Exclude low-information words |
 | `removeDuplicates` | `boolean` | `true` | Remove duplicate tags |
 
-`TagPosFilterName` is `'noun' | 'verb' | 'adjective' | 'adverb' | 'particle' | 'auxiliary'`. The generator always considers nouns (including pronouns), verbs, adjectives, adverbs, particles, and auxiliaries; conjunctions, symbols, and other POS categories are excluded even when the filter is empty. A non-empty `posFilter` adds a whitelist over those filterable categories. Pronouns can still be removed by `excludeLowInfo`. Unknown names throw an `Error`. Particles and auxiliaries also require their exclusion option to be disabled.
+`TagPosLabel` is `'NOUN' | 'VERB' | 'ADJ' | 'ADV' | 'PARTICLE' | 'AUX'`, exported from the package entry (`import type { TagPosLabel } from '@libraz/suzume'`). Names are exact and case-sensitive, and a `NOUN` filter also admits `PRON`. The generator always considers nouns (including pronouns), verbs, adjectives, adverbs, particles, and auxiliaries; conjunctions, symbols, and other POS categories are excluded even when the filter is empty. A non-empty `posFilter` adds a whitelist over those filterable categories. Pronouns can still be removed by `excludeLowInfo`. Naming `PARTICLE` or `AUX` returns those tags even though `excludeParticles` and `excludeAuxiliaries` default to `true`.
 
-**Returns:** `Tag[]`
+Invalid values fail the whole call with a `SuzumeError` (`InvalidInput`) that lists the accepted names, for example `invalid pos_filter: "adjective" (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)`. Invalid `minLength` or `maxTags` values (fractions, `NaN`, negatives) throw `invalid min_length: 2.5 (expected an integer from 0 to 4294967295)`.
+
+**Returns:** `readonly Tag[]`
 
 **Examples:**
 
@@ -219,22 +227,20 @@ const tags = suzume.generateTags('東京スカイツリーに行きました')
 
 // Nouns only
 const nouns = suzume.generateTags('美しい花が静かに咲いている', {
-  posFilter: ['noun'],
+  posFilter: ['NOUN'],
   minLength: 1,
 })
 // [{ tag: '花', pos: 'NOUN' }]
 
 // Particles and auxiliaries
 const functionWords = suzume.generateTags('花が咲きます', {
-  posFilter: ['particle', 'auxiliary'],
-  excludeParticles: false,
-  excludeAuxiliaries: false,
+  posFilter: ['PARTICLE', 'AUX'],
   minLength: 1,
 })
 // [{ tag: 'が', pos: 'PARTICLE' },
 //  { tag: 'ます', pos: 'AUX' }]
 
-// Exclude basic verbs (hiragana-only lemma like する, いる, ある, なる...)
+// Exclude basic verbs (hiragana-only base form like する, いる, ある, なる...)
 const tags2 = suzume.generateTags('新しいプロジェクトを開始して管理する', {
   excludeBasic: false
 })
@@ -251,7 +257,7 @@ const tags3 = suzume.generateTags('新しいプロジェクトを開始して管
 //  { tag: 'プロジェクト', pos: 'NOUN' },
 //  { tag: '開始', pos: 'NOUN' },
 //  { tag: '管理', pos: 'NOUN' }]
-// 'する' is excluded (lemma is hiragana-only)
+// 'する' is excluded (base form is hiragana-only)
 
 // Limit results
 const top3 = suzume.generateTags('東京タワーと東京スカイツリーを見学しました', {
@@ -263,7 +269,7 @@ const top3 = suzume.generateTags('東京タワーと東京スカイツリーを�
 ```
 
 ::: tip excludeBasic
-`excludeBasic: true` filters out words whose lemma is written entirely in hiragana. It removes entries such as する, いる, ある, なる, いく, and くる while keeping kanji-containing entries such as 開始, 管理, and 確認.
+`excludeBasic: true` filters out words whose base form is written entirely in hiragana. It removes entries such as する, いる, ある, なる, いく, and くる while keeping kanji-containing entries such as 開始, 管理, and 確認.
 :::
 
 <details>
@@ -273,15 +279,15 @@ The tag generator applies these filters in order:
 
 | Step | Filter | Behavior |
 |-----:|--------|----------|
-| 1 | Particles | Excluded when `excludeParticles` is `true` (default) |
-| 2 | Auxiliaries | Excluded when `excludeAuxiliaries` is `true` (default) |
+| 1 | Particles | Excluded when `excludeParticles` is `true` (default), unless `PARTICLE` is named in a non-empty `posFilter` |
+| 2 | Auxiliaries | Excluded when `excludeAuxiliaries` is `true` (default), unless `AUX` is named in a non-empty `posFilter` |
 | 3 | Formal nouns | Excluded when `excludeFormalNouns` is `true` (default) |
 | 4 | Low-info words | Excluded when `excludeLowInfo` is `true` (default) |
 | 5 | Conjunctions | Always excluded |
 | 6 | Symbols | Always excluded |
-| 7 | POS filter | If `posFilter` is non-empty, only matching categories pass; an empty or undefined filter still admits only nouns (including pronouns), verbs, adjectives, adverbs, particles, and auxiliaries |
-| 8 | Basic words | If `excludeBasic: true`, words with hiragana-only lemma are excluded |
-| 9 | Tag text | The lemma or surface is selected according to `useLemma` |
+| 7 | POS filter | If `posFilter` is non-empty, only matching categories pass, and a named POS lifts its own particle or auxiliary exclusion; an empty or undefined filter still admits only nouns (including pronouns), verbs, adjectives, adverbs, particles, and auxiliaries |
+| 8 | Basic words | If `excludeBasic: true`, words with hiragana-only base form are excluded |
+| 9 | Tag text | The base form or surface is selected according to `useBaseForm` |
 | 10 | Min length | Tags shorter than `minLength` Unicode characters are excluded |
 | 11 | Deduplication | Duplicate tags are removed when `removeDuplicates` is `true` |
 | 12 | Result limit | Generation stops at `maxTags`; `0` is unlimited |
@@ -292,59 +298,37 @@ The tag generator applies these filters in order:
 
 ### `loadUserDictionary(data)`
 
-Adds source [user dictionary](/docs/glossary#user-dictionary) entries to the analyzer. Loads are cumulative until `clearUserDictionaries()` is called.
+Adds source [user dictionary](/docs/glossary#user-dictionary) entries to the analyzer. Loads are cumulative until `clearUserDictionaries()` is called, and a failed load leaves earlier dictionaries installed.
 
 ```typescript
-loadUserDictionary(data: string): boolean
+loadUserDictionary(data: string): number
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `data` | `string` | Dictionary entries in the current TSV format; legacy CSV is also accepted |
+| `data` | `string` | Dictionary entries in the TSV format |
 
-**Returns:** `boolean` — `true` when at least one expanded entry was installed.
+**Returns:** `number` — the count of expanded entries installed, always at least 1. One source row can install multiple entries when Suzume expands conjugated forms, so the count can exceed the number of rows.
 
-**Current format:** `surface<TAB>POS[<TAB>conj_type][<TAB>lemma]`. The conjugation type is optional; specify it when inflected forms should be expanded. A third field that is not a recognized conjugation type is treated as the lemma. See [User Dictionaries](/docs/user-dictionary) for the complete format.
+**Throws:** `SuzumeError` with the native code and text, operation `load_user_dictionary`, when the source cannot be loaded, including empty or entry-less text. Nonfatal skipped-row and expansion diagnostics are appended to `dictionaryWarnings`.
+
+**Format:** `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`. The conjugation type is optional; specify it when inflected forms should be expanded. A third field that is not a recognized conjugation type is treated as the base form. A numeric third field is an error; to use a numeric base form, write it in column 4 and leave column 3 empty. Comma-delimited rows and rows in the old four-column layout fail with a `Parse` error. See [User Dictionaries](/docs/user-dictionary) for the complete format.
 
 **Example:**
 ```typescript
 // Single entry
-suzume.loadUserDictionary('ChatGPT\tNOUN\n')
+suzume.loadUserDictionary('ChatGPT\tNOUN\n') // 1
 
 // Multiple entries
 suzume.loadUserDictionary(`
 ChatGPT	NOUN
 スカイツリー	NOUN
 DeepL	NOUN
-`)
+`) // 3
 
-// Conjugating entry
-suzume.loadUserDictionary('検査する\tVERB\tSURU\n')
+// Conjugating entry: the count includes the expanded forms
+suzume.loadUserDictionary('検査する\tVERB\tSURU\n') // 7
 ```
-
----
-
-### `loadUserDictionaryCount(data)`
-
-Loads a source dictionary and returns the number of expanded entries installed.
-
-```typescript
-loadUserDictionaryCount(data: string): number
-```
-
-One source row can install multiple entries when Suzume expands conjugated forms, so the result can exceed the number of rows. A return value of `0` means the load failed; inspect `lastError` and `lastErrorCode`, or use `loadUserDictionaryOrThrow()`. Nonfatal skipped-row and expansion diagnostics are appended to `dictionaryWarnings`.
-
----
-
-### `loadUserDictionaryOrThrow(data)`
-
-Loads a source user dictionary and throws a `SuzumeError` with C API details when no entry can be installed.
-
-```typescript
-loadUserDictionaryOrThrow(data: string): void
-```
-
-Use this form during setup or tests when a malformed dictionary should fail fast.
 
 ---
 
@@ -353,14 +337,16 @@ Use this form during setup or tests when a malformed dictionary should fail fast
 Adds a compiled binary dictionary (`.dic`) at runtime. Binary and source dictionary loads are cumulative.
 
 ```typescript
-loadBinaryDictionary(data: Uint8Array): boolean
+loadBinaryDictionary(data: Uint8Array): number
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `data` | `Uint8Array` | Binary dictionary data (.dic format) |
 
-**Returns:** `boolean` - `true` on success
+**Returns:** `number` — the count of entries installed, always at least 1.
+
+**Throws:** `SuzumeError` with code `DictionaryLoadFailed` and the native text (for example `Dictionary file too small`) when the bytes cannot be loaded.
 
 **Example:**
 ```typescript
@@ -381,19 +367,9 @@ Binary dictionaries (`.dic`) load faster than source TSV. Use `suzume-cli dict c
 
 ---
 
-### `loadBinaryDictionaryOrThrow(data)`
-
-Loads a compiled binary dictionary and throws an error with C API details when loading fails.
-
-```typescript
-loadBinaryDictionaryOrThrow(data: Uint8Array): void
-```
-
----
-
 ### `clearUserDictionaries()`
 
-Removes dictionaries loaded by the caller and clears their runtime warnings. The automatically loaded bundled user dictionary, if present, remains installed.
+Removes dictionaries loaded by the caller and clears their runtime warnings. The automatically loaded bundled user dictionary, if present, remains installed. Throws `SuzumeError` (operation `clear_user_dictionaries`) after `destroy()`.
 
 ```typescript
 clearUserDictionaries(): void
@@ -413,23 +389,6 @@ This is `false` when the analyzer was created with `skipCoreDictionary: true` or
 
 ---
 
-### `version`
-
-Gets the Suzume version string.
-
-```typescript
-get version(): string
-```
-
-**Example:**
-```typescript
-console.log(suzume.version) // semantic-version string
-```
-
-This getter does not require a live analyzer handle and remains available after `destroy()`.
-
----
-
 ### `version(options?)`
 
 Returns the version without creating an analyzer handle.
@@ -442,47 +401,22 @@ console.log(current) // semantic-version string
 ```
 
 ```typescript
-function version(options?: {
-  wasmPath?: string
-  freshWasmModule?: boolean
-}): Promise<string>
+function version(options?: RuntimeOptions): Promise<string>
 ```
 
-The function is asynchronous because it must instantiate or retrieve the WASM runtime.
-
----
-
-### `lastError`
-
-Returns the last C API error for the current thread, or an empty string if the last C API call succeeded.
-
-```typescript
-get lastError(): string
-```
-
-Read it immediately after a method returns `false` or `0`; a later C API call can replace it.
-
----
-
-### `lastErrorCode`
-
-Returns the stable native error category for the last failed C ABI call.
-
-```typescript
-get lastErrorCode(): ErrorCode
-```
+The function is asynchronous because it must instantiate or retrieve the WASM runtime. If the module cannot be loaded, it rejects with a `SuzumeError` (`Internal`, operation `version`).
 
 ---
 
 ### `dictionaryWarnings`
 
-Returns nonfatal diagnostics recorded for this analyzer.
+Returns nonfatal diagnostics recorded for this analyzer, or an empty array when there are none.
 
 ```typescript
-get dictionaryWarnings(): string[]
+get dictionaryWarnings(): readonly string[]
 ```
 
-The array contains constructor-time dictionary-loading diagnostics, optional scorer-configuration diagnostics, and warnings from successful source dictionary loads, such as skipped records or duplicate expanded entries. `clearUserDictionaries()` removes warnings from caller-loaded source dictionaries while retaining construction diagnostics. A fatal load failure is reported through the method's return value or exception and through `lastError` / `lastErrorCode`.
+The array contains constructor-time dictionary-loading diagnostics, optional scorer-configuration diagnostics, and warnings from successful source dictionary loads, such as skipped records or duplicate expanded entries. `clearUserDictionaries()` removes warnings from caller-loaded source dictionaries while retaining construction diagnostics. A fatal load failure is always reported as a `SuzumeError` thrown by the loading method.
 
 ---
 
@@ -494,7 +428,7 @@ Returns the current size of this runtime's WebAssembly linear memory in bytes.
 wasmMemoryBytes(): number
 ```
 
-Instances on the shared runtime report the same underlying memory size.
+Instances on the shared runtime report the same underlying memory size. Throws `SuzumeError` after `destroy()`.
 
 ---
 
@@ -506,7 +440,7 @@ Releases this analyzer handle and its allocations. The shared WASM runtime remai
 destroy(): void
 ```
 
-Call it explicitly when you are done with an instance. See [Memory Management](#memory-management) for what happens if you do not.
+After `destroy()`, every member that needs the handle (`analyze`, `analyzeWithNormalizedText`, `generateTags`, the dictionary methods, `mode`, `dictionaryWarnings`, `hasCoreDictionary`, `wasmMemoryBytes`) throws a `SuzumeError` with code `InvalidInput` and the message `Suzume instance has been released`. `destroy()` itself is idempotent. Call it explicitly when you are done with an instance. See [Memory Management](#memory-management) for what happens if you do not.
 
 **Example:**
 ```typescript
@@ -523,23 +457,23 @@ Represents a single linguistic token.
 
 ```typescript
 interface Morpheme {
-  surface: string      // Surface form (as appears in text)
-  pos: string          // Part of speech (English)
-  baseForm: string     // Lemma (base form)
-  posJa: string        // Part of speech (Japanese)
-  conjType: string | null  // Conjugation type; null if none applies
-  conjForm: string | null  // Conjugation form; null if not conjugatable
-  extendedPos: string  // Stable extended POS code (e.g. "VERB_連用")
-  start: number        // Start Unicode code-point offset in normalized text
-  end: number          // End Unicode code-point offset in normalized text
-  startUtf16: number   // Start JavaScript UTF-16 offset
-  endUtf16: number     // End JavaScript UTF-16 offset
-  isUserDict: boolean
-  isFormalNoun: boolean
-  isLowInfo: boolean
-  isUnknown: boolean
-  isFromDictionary: boolean
-  score: number
+  readonly surface: string      // Surface form (as appears in text)
+  readonly pos: PosLabel        // Part of speech (English)
+  readonly baseForm: string     // Base form
+  readonly posJa: string        // Part of speech (Japanese)
+  readonly conjType: string | null  // Conjugation type; null if none applies
+  readonly conjForm: string | null  // Conjugation form; null if not conjugatable
+  readonly extendedPos: string  // Stable extended POS code (e.g. "VERB_連用")
+  readonly start: number        // Start Unicode code-point offset in normalized text
+  readonly end: number          // End Unicode code-point offset in normalized text
+  readonly startUtf16: number   // Start JavaScript UTF-16 offset
+  readonly endUtf16: number     // End JavaScript UTF-16 offset
+  readonly isUserDict: boolean
+  readonly isFormalNoun: boolean
+  readonly isLowInfo: boolean
+  readonly isUnknown: boolean
+  readonly isFromDictionary: boolean
+  readonly score: number
 }
 ```
 
@@ -548,8 +482,8 @@ interface Morpheme {
 | Property | Type | Description | Example |
 |----------|------|-------------|---------|
 | `surface` | `string` | Surface form as it appears in text | `"食べ"` |
-| `pos` | `string` | [Part of speech](/docs/glossary#pos) in English | `"VERB"` |
-| `baseForm` | `string` | [Lemma](/docs/glossary#lemma) (base form) | `"食べる"` |
+| `pos` | `PosLabel` | [Part of speech](/docs/glossary#pos) in English | `"VERB"` |
+| `baseForm` | `string` | [Base form](/docs/glossary#lemma) | `"食べる"` |
 | `posJa` | `string` | Part of speech in Japanese | `"動詞"` |
 | `conjType` | `string \| null` | [Conjugation type](/docs/glossary#conjugation-type) | `"一段"` |
 | `conjForm` | `string \| null` | [Conjugation form](/docs/glossary#conjugation-form) | `"連用形"` |
@@ -568,6 +502,8 @@ interface Morpheme {
 `conjType` and `conjForm` are `null` for tokens that do not conjugate (nouns, particles). They can also be `null` or partly filled for tokens that do: `conjForm` may be set while `conjType` is `null`, as for the adjective `美しかっ` (`conjForm` `連用形`) or the auxiliary `いる` in `見ている` (`AUX_継続`, `conjForm` `終止形`). Treat a `null` `conjType` as "no conjugation type available", not as "does not conjugate"; use `pos`, `extendedPos`, and `conjForm` to judge the form.
 
 ### Part of Speech Values
+
+`PosLabel` is the union of the `pos` values below, and is the type of both `Morpheme.pos` and `Tag.pos`.
 
 | `pos` | `posJa` | Description |
 |-------|---------|-------------|
@@ -717,25 +653,37 @@ The `extendedPos` property provides fine-grained subcategories beyond the basic 
 
 ## Error Handling
 
-Native failures are represented by `SuzumeError`, which extends `Error` and carries a stable `ErrorCode`.
+Every error the package throws is a `SuzumeError`, which extends `Error`. It carries a stable `code`, the `operation` that raised it, and, when it wraps another error, a `cause`. Native failures keep the library's own message text; the package adds no prefix.
 
 ```typescript
-enum ErrorCode {
-  Success = 0,
-  InvalidUtf8 = 1,
-  DictionaryLoadFailed = 2,
-  FileNotFound = 3,
-  Parse = 4,
-  OutOfMemory = 5,
-  InvalidInput = 6,
-  Internal = 7,
-}
+const ErrorCode = {
+  Success: 0,
+  InvalidUtf8: 1,
+  DictionaryLoadFailed: 2,
+  FileNotFound: 3,
+  Parse: 4,
+  OutOfMemory: 5,
+  InvalidInput: 6,
+  Internal: 7,
+  Unknown: 255,
+} as const
+type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]
 
 class SuzumeError extends Error {
   readonly code: ErrorCode
-  constructor(message: string, code?: ErrorCode)
+  readonly operation?: SuzumeOperation
+  readonly cause?: unknown
+  constructor(
+    message: string,
+    code: number = ErrorCode.Internal,
+    options?: { operation?: SuzumeOperation; cause?: unknown },
+  )
 }
 ```
+
+`ErrorCode` is a plain object plus a union type, so there is no reverse lookup from number to name; read `error.code` and compare it with the named constants. Values 0 to 7 mirror the C ABI; `Unknown` (255) is reserved for the binding, and any other number passed to the constructor becomes `Unknown`.
+
+`operation` is one of the snake_case `SuzumeOperation` tokens shared with the other bindings: `create`, `analyze`, `generate_tags`, `load_user_dictionary`, `load_binary_dictionary`, `clear_user_dictionaries`, `mode`, `version`, `dictionary_warnings`, `has_core_dictionary` and `wasm_memory_bytes`. A setter carries its getter's token, so assigning an invalid `mode` reports `mode`.
 
 ```typescript
 import { ErrorCode, Suzume, SuzumeError } from '@libraz/suzume'
@@ -745,8 +693,9 @@ try {
   suzume = await Suzume.create()
   suzume.analyze('\uD800') // unpaired UTF-16 surrogate
 } catch (error) {
-  if (error instanceof SuzumeError) {
-    console.error(ErrorCode[error.code], error.message)
+  if (error instanceof SuzumeError && error.code === ErrorCode.InvalidInput) {
+    console.error(error.operation, error.message)
+    // analyze invalid text: contains an unpaired surrogate
   }
 } finally {
   suzume?.destroy()
@@ -755,10 +704,12 @@ try {
 
 | Situation | Result |
 |-----------|--------|
-| Native failure in `Suzume.create()`, `analyze()`, `analyzeWithNormalizedText()`, `generateTags()`, the `OrThrow` dictionary methods, mode changes, or `clearUserDictionaries()` | Throws `SuzumeError` |
-| Native dictionary-load failure in a method without `OrThrow` | Returns `false` or `0`; read `lastError` and `lastErrorCode` |
-| Text argument with an unpaired UTF-16 surrogate, including dictionary text and the keys and string values of `scorerOptions` | Throws `SuzumeError` with `InvalidUtf8` (JavaScript-side validation) |
-| Method that needs a live handle, called after `destroy()` | Throws
+| Invalid option or argument: unknown `mode` or POS name, a size outside its range, a non-boolean flag, bad `scorerOptions`, a non-string text, or text with an unpaired UTF-16 surrogate (dictionary text and the keys and string values of `scorerOptions` included) | Throws `SuzumeError` with `InvalidInput`; the message names the option and the accepted values, for example `invalid text: 123 (expected a string)` |
+| Native failure in `Suzume.create()`, `analyze()`, `analyzeWithNormalizedText()`, `generateTags()`, the dictionary methods, mode changes, or `clearUserDictionaries()` | Throws `SuzumeError` with the native code and text |
+| WASM module fails to load | `Suzume.create()` or `version()` rejects with `SuzumeError` (`Internal`, operation `create` or `version`); the loader error is the `cause` |
+| Method that needs a live handle, called after `destroy()` | Throws `SuzumeError` with `InvalidInput` and the message `Suzume instance has been released` |
+
+`instanceof SuzumeError` also catches option errors, so check `code` to tell a caller mistake from a native failure.
 
 ::: danger WebAssembly out-of-memory behavior
 An allocation failure aborts the WASM runtime instead of returning a normal `OutOfMemory` result. It does not follow the catchable `SuzumeError` path, and the affected runtime cannot be reused. Because instances share a runtime by default, an abort also invalidates the other handles on that runtime. Process long documents in chunks, and use `freshWasmModule: true` when failure isolation is required.
@@ -768,7 +719,9 @@ An allocation failure aborts the WASM runtime instead of returning a normal `Out
 
 ## Memory Management
 
-Suzume allocates its memory in WebAssembly linear memory, outside the JavaScript heap; the figure under [Shared WASM runtime](#shared-wasm-runtime) shows which side the GC sees. In Node.js, V8 does not count that memory toward heap usage, so many undestroyed handles can grow memory use while the GC sees no pressure and the `FinalizationRegistry` cleanup is delayed. Call `destroy()` explicitly, especially in server-side code.
+Suzume allocates its memory in WebAssembly linear memory, outside the JavaScript heap; the figure under [Shared WASM runtime](#shared-wasm-runtime) shows which side the GC sees. In Node.js, V8 does not count that memory toward heap usage, so many undestroyed handles can grow memory use while the GC sees no pressure and the `FinalizationRegistry` cleanup is delayed. `destroy()` is the contract for releasing a handle; the `FinalizationRegistry` is only a backstop. Call it explicitly, especially in server-side code.
+
+Every call on an instance is synchronous and runs to completion, so one instance can be shared freely within a JavaScript thread. A worker needs its own instance, since a WebAssembly module belongs to the thread that loaded it.
 
 ```typescript
 // Good: Clean up when done
