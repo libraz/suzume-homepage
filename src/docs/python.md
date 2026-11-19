@@ -46,13 +46,13 @@ with Suzume() as analyzer:
         print(morpheme.surface, morpheme.pos, morpheme.base_form)
 ```
 
-If a context manager is not practical, call `close()` when finished. `close()` is idempotent.
+If a context manager is not practical, call `close()` when finished. `close()` is idempotent. Releasing the handle on garbage collection is best-effort (`weakref.finalize`); `with` or `close()` is the contract. Entering `with` on a closed instance does not raise; the first member call does.
 
 Calls on the same `Suzume` instance are serialized and safe to make from multiple Python threads. To run native analyses in parallel, create a separate instance for each worker.
 
 ## Constructor options
 
-All constructor arguments are keyword-only:
+All constructor arguments are keyword-only. Invalid options raise `ValueError`, not `SuzumeError`:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
@@ -62,11 +62,13 @@ All constructor arguments are keyword-only:
 | `preserve_symbols` | `bool` | `False` | Keep punctuation-like `SYMBOL` tokens; content symbols and emoji remain `OTHER` either way |
 | `lemmatize` | `bool` | `True` | Apply post-analysis lemma correction |
 | `merge_compounds` | `bool` | `False` | Merge consecutive noun compounds |
-| `skip_user_dictionary` | `bool` | `False` | Skip the bundled user dictionary |
+| `skip_bundled_user_dictionary` | `bool` | `False` | Skip the bundled user dictionary |
 | `skip_core_dictionary` | `bool` | `False` | Skip the bundled core dictionary |
 | `skip_env_config` | `bool` | `False` | Ignore scorer configuration environment variables |
 | `report_scorer_config` | `bool` | `False` | Add scorer configuration diagnostics to `dictionary_warnings` |
 | `scorer_options` | `str \| dict \| None` | `None` | Scorer overrides as a JSON string or mapping |
+
+Boolean options accept only `True` or `False`; `Suzume(preserve_vu="false")` raises `ValueError: invalid preserve_vu: "false" (expected a boolean)`. `mode` accepts exactly `normal`, `search`, or `split` (a `Mode` member or its string value). The bundled dictionaries are always loaded from the package data directory. There is no `data_directory` option, and `SUZUME_DATA_DIR` is not consulted.
 
 Content-bearing symbols such as currency, units, arrows, technical marks, and emoji remain `OTHER` by default. `preserve_symbols` controls punctuation-like `SYMBOL` tokens such as `。`.
 
@@ -94,7 +96,7 @@ See [Analysis Modes](/docs/analysis-modes#modes) for the segmentation behavior o
 
 ## Analysis and normalized text
 
-`analyze()` returns `list[Morpheme]`. Each morpheme’s `start` and `end` are Unicode code-point offsets into the normalized text, which may differ from the input. See [Offsets](/docs/analysis-modes#offsets) for the concept.
+`analyze()` returns `tuple[Morpheme, ...]`. Each morpheme’s `start` and `end` are Unicode code-point offsets into the normalized text, which may differ from the input. See [Offsets](/docs/analysis-modes#offsets) for the concept.
 
 Use `analyze_with_normalized_text()` when you need the exact string used for those offsets:
 
@@ -105,17 +107,17 @@ with Suzume(preserve_case=False) as analyzer:
     print(result.morphemes)
 ```
 
-The return value is a frozen `AnalysisResult` dataclass with `normalized_text: str` and `morphemes: list[Morpheme]`.
+The return value is an `AnalysisResult` dataclass (`frozen=True, slots=True, kw_only=True`) with `normalized_text: str` and `morphemes: tuple[Morpheme, ...]`. Result dataclasses are constructed with keyword arguments only and have no `__dict__`.
 
 ## Morpheme fields
 
-`Morpheme` is a frozen dataclass:
+`Morpheme` is a dataclass declared with `frozen=True, slots=True, kw_only=True`:
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `surface` | `str` | Surface form in the normalized text |
 | `pos` | `str` | [Part of speech](/docs/glossary#pos) in English, such as `NOUN` |
-| `base_form` | `str` | [Lemma](/docs/glossary#lemma) (base form) |
+| `base_form` | `str` | [Base form](/docs/glossary#lemma) |
 | `pos_ja` | `str` | Part of speech in Japanese |
 | `conj_type` | `str \| None` | [Conjugation type](/docs/glossary#conjugation-type), or `None` when none applies |
 | `conj_form` | `str \| None` | [Conjugation form](/docs/glossary#conjugation-form), or `None` for a non-conjugating word |
@@ -135,36 +137,32 @@ See the [API Reference](/docs/api) for the `pos` and `extended_pos` values.
 
 ## Tag generation
 
-`generate_tags()` returns `list[Tag]`. Each `Tag` has `tag` and `pos` fields.
+`generate_tags()` returns `tuple[Tag, ...]`. Each `Tag` has `tag` and `pos` fields.
 
 ```python
 with Suzume() as analyzer:
     tags = analyzer.generate_tags(
         "東京都の天気予報を確認する",
-        pos_filter=["noun", "verb"],
+        pos_filter=["NOUN", "VERB"],
         max_tags=10,
     )
 ```
 
-`pos_filter` accepts an iterable of names or an integer bitmask:
+`pos_filter` accepts one name as a `str`, or a `list`, `tuple`, `set`, or `frozenset` of names. The names are exactly `NOUN`, `VERB`, `ADJ`, `ADV`, `PARTICLE`, and `AUX`, and they are case-sensitive. `NOUN` also admits pronouns (`PRON`). The default is `None`; `None` or an empty container applies no filter and selects all filterable parts of speech: nouns (including pronouns), verbs, adjectives, adverbs, particles, and auxiliaries. Conjunctions, symbols, and other POS categories are excluded even then. Pronouns can still be removed by `exclude_low_info`.
 
-| Name | Bit |
-|------|----:|
-| `noun` | `1` |
-| `verb` | `2` |
-| `adjective` | `4` |
-| `adverb` | `8` |
-| `particle` | `16` |
-| `auxiliary` | `32` |
+Any other value raises `ValueError`: an integer (including `0`), a lowercase name, a generator, a `dict`, `bytes`, or a nested list. The message names the offending value and the accepted names:
 
-An unknown name raises `ValueError` (not `SuzumeError`). `0` or an empty iterable selects all filterable parts of speech: nouns (including pronouns), verbs, adjectives, adverbs, particles, and auxiliaries. Conjunctions, symbols, and other POS categories are excluded even with an empty filter. Pronouns can still be removed by `exclude_low_info`. Particles and auxiliaries are still excluded by default; set the corresponding exclusion option to `False` to return them:
+```text
+ValueError: invalid pos_filter: "adjective" (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)
+```
+
+Naming a part of speech in `pos_filter` admits it, so naming `PARTICLE` or `AUX` returns those tags without changing `exclude_particles` or `exclude_auxiliaries`:
 
 ```python
 with Suzume() as analyzer:
     particles = analyzer.generate_tags(
         "本を読む",
-        pos_filter=["particle"],
-        exclude_particles=False,
+        pos_filter="PARTICLE",
         min_length=1,
     )
 ```
@@ -173,19 +171,21 @@ The remaining options are:
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `exclude_basic` | `bool` | `False` | Exclude words whose lemma contains only hiragana |
-| `use_lemma` | `bool` | `True` | Use the lemma instead of the surface form |
-| `min_length` | `int` | `2` | Minimum tag length in characters |
-| `max_tags` | `int` | `0` | Maximum result count (`0` means unlimited) |
+| `exclude_basic` | `bool` | `False` | Exclude words whose base form contains only hiragana |
+| `use_base_form` | `bool` | `True` | Use the base form instead of the surface form |
+| `min_length` | `int` | `2` | Minimum tag length in characters (`0` to `4294967295`) |
+| `max_tags` | `int` | `0` | Maximum result count (`0` means unlimited; `0` to `4294967295`) |
 | `exclude_particles` | `bool` | `True` | Exclude particles |
 | `exclude_auxiliaries` | `bool` | `True` | Exclude auxiliaries |
 | `exclude_formal_nouns` | `bool` | `True` | Exclude formal nouns |
 | `exclude_low_info` | `bool` | `True` | Exclude low-information words |
 | `remove_duplicates` | `bool` | `True` | Remove duplicate tags |
 
+`min_length` and `max_tags` accept integers and integral floats such as `2.0`. Fractions, `NaN`, booleans, negative values, and values above `4294967295` raise `ValueError`.
+
 ## User dictionaries
 
-`load_user_dict()` loads current TSV or legacy CSV text. It returns the number of installed entries after inflection forms have been expanded:
+`load_user_dictionary()` loads tab-separated dictionary text. It returns the number of installed entries after inflection forms have been expanded:
 
 ```python
 from suzume import Suzume
@@ -193,26 +193,26 @@ from suzume import Suzume
 dictionary = "食べ直す\tVERB\tGODAN_SA\n"
 
 with Suzume() as analyzer:
-    expanded_count = analyzer.load_user_dict(dictionary)
+    expanded_count = analyzer.load_user_dictionary(dictionary)
     print(expanded_count)
 ```
 
-`load_user_dict()` and `load_binary_dict()` raise `SuzumeError` when the dictionary cannot be loaded. Use `load_binary_dict(bytes)` for a compiled `.dic` dictionary. `clear_user_dictionaries()` removes dictionaries loaded by the caller but retains the bundled user dictionary.
+`load_user_dictionary()` and `load_binary_dictionary()` both return the installed entry count as an `int`, which is always at least 1. A source that installs nothing, or a layout that cannot be parsed (such as comma-separated rows), raises `SuzumeError`. Use `load_binary_dictionary(bytes)` for a compiled `.dic` dictionary. `clear_user_dictionaries()` removes dictionaries loaded by the caller but retains the bundled user dictionary.
 
 ```python
 from pathlib import Path
 from suzume import Suzume
 
 with Suzume() as analyzer:
-    analyzer.load_binary_dict(Path("custom.dic").read_bytes())
+    analyzer.load_binary_dictionary(Path("custom.dic").read_bytes())
     analyzer.clear_user_dictionaries()
 ```
 
-`has_core_dictionary` reports whether the bundled core dictionary is loaded. `dictionary_warnings` returns dictionary-loading, parsing, and scorer-configuration diagnostics.
+`has_core_dictionary` reports whether the bundled core dictionary is loaded. `dictionary_warnings` returns a tuple of dictionary-loading, parsing, and scorer-configuration diagnostics, empty when there are none.
 
 ## Errors
 
-Native failures raise `SuzumeError`, a `RuntimeError` subclass. Its `code` attribute is a stable `ErrorCode` value, so callers do not need to parse the message:
+Native failures raise `SuzumeError`, a `RuntimeError` subclass. Its `code` attribute is a stable `ErrorCode` value, so callers do not need to parse the message. Its `operation` attribute names the call that failed, as a value of the `Operation` literal alias (`"create"`, `"analyze"`, `"generate_tags"`, `"load_user_dictionary"`, `"load_binary_dictionary"`, `"clear_user_dictionaries"`, `"mode"`, `"dictionary_warnings"`, `"has_core_dictionary"`, and `"version"`). The message is the native library's own text. The constructor is `SuzumeError(message, code=ErrorCode.INTERNAL, *, operation=None)`:
 
 ```python
 from suzume import ErrorCode, Suzume, SuzumeError
@@ -234,30 +234,33 @@ except SuzumeError as error:
 | `OUT_OF_MEMORY` | `5` |
 | `INVALID_INPUT` | `6` |
 | `INTERNAL` | `7` |
+| `UNKNOWN` | `255` |
+
+`UNKNOWN` is reserved for the binding: a native code outside `0` to `7` is reported as `UNKNOWN`.
 
 | Situation | Raises |
 |-----------|--------|
 | Native failure | `SuzumeError` with the matching `ErrorCode` |
-| Any use of a closed instance other than another `close()` | `SuzumeError` with `INTERNAL` |
-| Unpaired surrogate in analyzed text, user-dictionary data, or `scorer_options` (string or mapping), detected before the native call | `SuzumeError` with `INVALID_UTF8` |
-| Unknown `pos_filter` name | `ValueError` (not a `SuzumeError`) |
+| Any use of a closed instance other than another `close()` | `SuzumeError` with `INVALID_INPUT` and the message `Suzume instance has been released`; the check runs before any option or argument is validated |
+| Any invalid option or argument: `mode`, `pos_filter`, sizes, booleans, a wrong-type `text` (`invalid text: 123 (expected a string)`) or dictionary (`invalid dictionary: "x" (expected binary data)`), or an unpaired surrogate in text, dictionary data, or `scorer_options` (`invalid text: contains an unpaired surrogate`) | `ValueError` (not a `SuzumeError`) |
 
 ## API summary
 
 | Member | Description |
 |--------|-------------|
 | `Suzume(*, ...)` | Create an analyzer |
-| `analyze(text)` | Return `list[Morpheme]` |
+| `analyze(text)` | Return `tuple[Morpheme, ...]` |
 | `analyze_with_normalized_text(text)` | Return an `AnalysisResult` |
-| `generate_tags(text, *, ...)` | Return filtered keyword tags |
+| `generate_tags(text, *, ...)` | Return filtered keyword tags as `tuple[Tag, ...]` |
 | `mode` | Read or change the analysis mode |
-| `load_user_dict(text)` | Load TSV or CSV text and return the expanded-entry count |
-| `load_binary_dict(data)` | Load a compiled dictionary |
+| `load_user_dictionary(text)` | Load TSV text and return the expanded-entry count |
+| `load_binary_dictionary(data)` | Load a compiled dictionary and return the entry count |
 | `clear_user_dictionaries()` | Remove caller-loaded dictionaries |
-| `dictionary_warnings` | Return dictionary and scorer diagnostics |
+| `dictionary_warnings` | Return dictionary and scorer diagnostics as a tuple |
 | `has_core_dictionary` | Report whether the core dictionary is loaded |
 | `close()` | Release the native handle |
 | `suzume.version()` | Module-level function returning the native library version |
+| `suzume.__version__` | Version of the installed Python package |
 
 ## See also
 

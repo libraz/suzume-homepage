@@ -33,7 +33,7 @@ suzume --mode search "東京の公園"
 suzume analyze --mode search "東京の公園"
 ```
 
-Use `--` before input that begins with a hyphen. If there is no input text, the command prints `suzume: error: no input text provided` to standard error and exits with status 1.
+Use `--` before input that begins with a hyphen: after `--`, every operand is text. A first operand that is exactly `analyze` or `version` (before any `--`) is read as the command, not as text. If there is no operand and standard input is an interactive terminal, the command prints `suzume: error: no input text provided` to standard error and exits with status 2. An explicit empty operand (`""`) and empty or newline-only standard input are valid empty input: nothing is printed and the status is 0.
 
 ## Output formats
 
@@ -41,11 +41,10 @@ Select the format with `-f` or `--format`:
 
 | Format | Output |
 |--------|--------|
-| `morpheme` | Default. `surface` TAB `POS` TAB `lemma` TAB `start` TAB `end` |
-| `tsv` | Same fields as `morpheme` |
+| `tsv` | Default. `surface` TAB `POS` TAB `base_form` TAB `start` TAB `end` |
 | `tags` | `tag` TAB `POS`, one tag per line |
 | `json` | An object containing `input`, `normalized_text`, and `morphemes` (see [JSON and offsets](#json-and-offsets)) |
-| `chasen` | ChaSen-like fields followed by `EOS` |
+| `chasen` | ChaSen-like fields (`surface`, `*`, `base_form`, Japanese POS, conjugation type, conjugation form) followed by `EOS`. The conjugation columns are filled only for `VERB`, `ADJ`, and `AUX`; they are `*` for every other POS |
 
 ```bash
 suzume --format json "ＡＢＣを検索"
@@ -60,39 +59,39 @@ Backslashes, tabs, and line breaks inside one-line TAB output are escaped.
 | Option | Description |
 |--------|-------------|
 | `-m, --mode MODE` | Use `normal`, `search`, or `split` segmentation |
-| `--normalize-vu` | Normalize ヴ variants instead of preserving them |
-| `--lowercase` | Normalize ASCII letters to lowercase |
+| `--no-preserve-vu` | Do not preserve ヴ variants (normalize them) |
+| `--no-preserve-case` | Convert ASCII letters to lowercase |
 | `--preserve-symbols` | Keep punctuation-like `SYMBOL` tokens; content symbols and emoji remain `OTHER` either way |
 | `--no-lemmatize` | Disable post-analysis lemma correction |
 | `--merge-compounds` | Merge consecutive noun compounds |
 | `--skip-env-config` | Ignore scorer configuration environment variables |
 
 ```bash
-suzume --mode split --lowercase "ABCと東京都"
-suzume --normalize-vu --preserve-symbols "ヴァイオリン、ビオラ"
+suzume --mode split --no-preserve-case "ABCと東京都"
+suzume --no-preserve-vu --preserve-symbols "ヴァイオリン、ビオラ"
 ```
 
 Currency and unit signs, arrows, technical marks, and emoji remain `OTHER` by default. `--preserve-symbols` adds punctuation-like tokens such as `、` and `。`.
 
-Options that take a value accept both `--option value` and `--option=value`.
+Long options that take a value accept both `--option value` and `--option=value`. A short option takes its value as a separate argument (`-d PATH`); an attached form such as `-dPATH` is an unknown option.
 
-Run `suzume --help` for the current option summary. `suzume --version`, `suzume -v`, and `suzume version` all print the installed native library version; the version request must be the only argument.
+Run `suzume --help` for the current option summary. `suzume --version`, `suzume -v`, and `suzume version` each print one line, `suzume <version>`, and exit with status 0, even when other arguments follow. A usage error elsewhere on the line is reported first, with status 2.
 
 ## Dictionaries
 
-Use `-d` or `--dict` to load a UTF-8 text dictionary or compiled `.dic` file. The option is repeatable:
+Use `-d` or `--dictionary` to load a UTF-8 text dictionary or compiled `.dic` file. The option is repeatable:
 
 ```bash
-suzume --dict terms.tsv --dict names.dic "東京スカイツリーへ行く"
+suzume --dictionary terms.tsv --dictionary names.dic "東京スカイツリーへ行く"
 ```
 
 | Option | Description |
 |--------|-------------|
-| `-d, --dict PATH` | Load a text or compiled `.dic` dictionary; repeat to load more |
-| `--no-core-dict` | Do not load the bundled core dictionary |
-| `--no-user-dict` | Do not load the bundled user dictionary |
+| `-d, --dictionary PATH` | Load a text or compiled `.dic` dictionary; repeat to load more |
+| `--skip-core-dictionary` | Do not load the bundled core dictionary |
+| `--skip-bundled-user-dictionary` | Do not load the bundled user dictionary; dictionaries passed with `-d` still load |
 
-Warnings produced while the analyzer is being created are written to standard error. Warnings produced by a dictionary passed with `--dict` are not currently printed by the CLI.
+Warnings produced while the analyzer is being created, and after every `-d` load, are written to standard error as `warning: <text>` lines, for example `warning: Skipped dictionary record at line 1: missing POS field`. If a dictionary cannot be loaded, the command prints `suzume: error: failed to load dictionary: <path>: <native text>` and exits with status 1.
 
 ## Tag output
 
@@ -104,23 +103,25 @@ suzume --format tags --tag-max-tags 5 "東京都の天気予報を確認する"
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--tag-pos POS` | all | Keep one POS; repeat for more |
-| `--tag-exclude-basic` | off | Exclude tags whose lemma contains only hiragana |
-| `--tag-use-surface` | off | Use surface forms instead of lemmas |
+| `--tag-pos-filter NAME` | all | Keep one POS; repeat for more |
+| `--tag-exclude-basic` | off | Exclude tags whose base form contains only hiragana |
+| `--tag-no-use-base-form` | off | Use surface forms instead of base forms |
 | `--tag-min-length N` | `2` | Set the minimum tag length |
 | `--tag-max-tags N` | `0` | Limit the number of tags (`0` means unlimited) |
-| `--include-particles` | off | Include particles |
-| `--include-auxiliaries` | off | Include auxiliaries |
-| `--include-formal-nouns` | off | Include formal nouns |
-| `--include-low-info` | off | Include low-information words |
-| `--tag-keep-duplicates` | off | Keep duplicate tags |
+| `--tag-no-exclude-particles` | off | Keep particles |
+| `--tag-no-exclude-auxiliaries` | off | Keep auxiliaries |
+| `--tag-no-exclude-formal-nouns` | off | Keep formal nouns |
+| `--tag-no-exclude-low-info` | off | Keep low-information words |
+| `--tag-no-remove-duplicates` | off | Keep duplicate tags |
 
-`--tag-pos` accepts only `noun`, `verb`, `adjective`, and `adverb`. To include particles or auxiliaries, omit `--tag-pos` and use `--include-particles` or `--include-auxiliaries`.
+`--tag-pos-filter` accepts `NOUN`, `VERB`, `ADJ`, `ADV`, `PARTICLE`, and `AUX`, case-sensitive; any other name is a usage error. `NOUN` also admits pronouns. Naming a part of speech admits it, so `--tag-pos-filter PARTICLE` returns particles by itself, without `--tag-no-exclude-particles`.
+
+Any `--tag-*` flag together with a format other than `tags` is a usage error: the command prints `suzume: error: --tag-* options require -f tags` and exits with status 2. `-f tags` with no resulting tags prints nothing and exits with status 0.
 
 ```bash
 suzume --format tags \
-  --tag-pos noun \
-  --tag-pos verb \
+  --tag-pos-filter NOUN \
+  --tag-pos-filter VERB \
   --tag-min-length 1 \
   "本を読む"
 ```
@@ -133,18 +134,56 @@ Token `start` and `end` values are Unicode code-point offsets into the [normaliz
 |-----|-------|
 | `surface` | Surface form |
 | `pos` | Part of speech in English |
-| `lemma` | Lemma (the key is `lemma`, not `base_form`) |
-| `start`, `end` | Code-point offsets into `normalized_text` |
+| `base_form` | Base form |
+| `pos_ja` | Part of speech in Japanese |
+| `conj_type`, `conj_form` | Conjugation type and form for `VERB`, `ADJ`, and `AUX`; `null` when absent |
 | `extended_pos` | Extended POS code |
+| `start`, `end` | Code-point offsets into `normalized_text` |
 | `is_user_dict`, `is_formal_noun`, `is_low_info`, `is_unknown`, `is_from_dictionary` | Boolean flags, as in the Python `Morpheme` |
 | `score` | Candidate score |
 
+Keys appear in the order `surface`, `pos`, `base_form`, `pos_ja`, `conj_type`, `conj_form`, `extended_pos`, `start`, `end`, `is_user_dict`, `is_formal_noun`, `is_low_info`, `is_unknown`, `is_from_dictionary`, `score`.
 
 ```bash
-suzume --lowercase --format json "ABCを検索"
+suzume --no-preserve-case --format json "ABCを検索"
 ```
 
 Use JSON when normalization can change the input and downstream code needs to slice text by the reported offsets.
+
+## Mapping to Python options
+
+Each flag sets the matching `Suzume()` or `generate_tags()` option from the [Python API](/docs/python). Flags that negate a default are written with `no`:
+
+| Flag | Python option |
+|------|---------------|
+| `-m, --mode` | `mode` |
+| `--no-preserve-vu` | `preserve_vu=False` |
+| `--no-preserve-case` | `preserve_case=False` |
+| `--preserve-symbols` | `preserve_symbols=True` |
+| `--no-lemmatize` | `lemmatize=False` |
+| `--merge-compounds` | `merge_compounds=True` |
+| `--skip-core-dictionary` | `skip_core_dictionary=True` |
+| `--skip-bundled-user-dictionary` | `skip_bundled_user_dictionary=True` |
+| `--skip-env-config` | `skip_env_config=True` |
+| `-d, --dictionary` | `load_user_dictionary()` for text, `load_binary_dictionary()` for a path ending in `.dic` |
+| `--tag-pos-filter` | `pos_filter` |
+| `--tag-exclude-basic` | `exclude_basic=True` |
+| `--tag-no-use-base-form` | `use_base_form=False` |
+| `--tag-min-length`, `--tag-max-tags` | `min_length`, `max_tags` |
+| `--tag-no-exclude-particles`, `--tag-no-exclude-auxiliaries`, `--tag-no-exclude-formal-nouns`, `--tag-no-exclude-low-info` | the matching `exclude_*=False` |
+| `--tag-no-remove-duplicates` | `remove_duplicates=False` |
+
+## Environment variables
+
+The command reads these variables through the native library. `--skip-env-config` ignores the scorer variables.
+
+| Variable | Effect |
+|----------|--------|
+| `SUZUME_SCORER_CONFIG` | Path to a JSON file of scorer-option overrides |
+| `SUZUME_SCORER_{SECTION}_{KEY}` | Overrides one scorer option. `SECTION` is `JOIN`, `SPLIT`, `UNARY`, `BIGRAM`, `VERB`, or `INFL`; `KEY` is the option field name |
+| `SUZUME_LIB_PATH` | Path to a shared library to load instead of the one in the wheel |
+
+The bundled dictionaries are always read from the package data directory; `SUZUME_DATA_DIR` has no effect.
 
 ## Scope
 

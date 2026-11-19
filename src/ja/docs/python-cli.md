@@ -33,7 +33,7 @@ suzume --mode search "東京の公園"
 suzume analyze --mode search "東京の公園"
 ```
 
-ハイフンで始まる入力の前には `--` を置いてください。入力テキストがない場合は、標準エラー出力に `suzume: error: no input text provided` を出力し、終了ステータス 1 で終了します。
+ハイフンで始まる入力の前には `--` を置いてください。`--` より後のオペランドはすべてテキストとして扱われます。`--` より前の最初のオペランドが `analyze` または `version` と完全に一致する場合は、テキストではなくコマンドとして解釈されます。オペランドがなく、標準入力が対話的な端末の場合は、標準エラー出力に `suzume: error: no input text provided` を出力し、終了ステータス 2 で終了します。明示的な空のオペランド（`""`）や、空または改行のみの標準入力は有効な空入力で、何も出力せず終了ステータス 0 で終了します。
 
 ## 出力形式
 
@@ -41,11 +41,10 @@ suzume analyze --mode search "東京の公園"
 
 | 形式 | 出力 |
 |-------------|------|
-| `morpheme` | 既定。`表層形` TAB `品詞` TAB `原形` TAB `開始位置` TAB `終了位置` |
-| `tsv` | `morpheme` と同じフィールド |
+| `tsv` | 既定。`表層形` TAB `品詞` TAB `原形` TAB `開始位置` TAB `終了位置` |
 | `tags` | 1 行につき `タグ` TAB `品詞` |
 | `json` | `input`、`normalized_text`、`morphemes` を持つオブジェクト（[JSON とオフセット](#json-とオフセット)を参照） |
-| `chasen` | ChaSen 風フィールド。末尾に `EOS` を出力 |
+| `chasen` | ChaSen 風フィールド（表層形、`*`、原形、日本語の品詞、活用型、活用形）。末尾に `EOS` を出力。活用型と活用形の列は `VERB`、`ADJ`、`AUX` のときだけ値が入り、それ以外の品詞では `*` |
 
 ```bash
 suzume --format json "ＡＢＣを検索"
@@ -60,39 +59,39 @@ suzume --format tags "東京の公園に行く"
 | オプション | 説明 |
 |-----------|------|
 | `-m, --mode MODE` | `normal`、`search`、`split` の分割モードを使用 |
-| `--normalize-vu` | ヴの異体表記を保持せず正規化 |
-| `--lowercase` | ASCII 英字を小文字に正規化 |
+| `--no-preserve-vu` | ヴの異体表記を保持しない（正規化する） |
+| `--no-preserve-case` | ASCII 英字を小文字に変換 |
 | `--preserve-symbols` | 句読点などの `SYMBOL` を保持。内容を持つ記号と絵文字は設定にかかわらず `OTHER` として保持 |
 | `--no-lemmatize` | 解析後の原形補正を無効化 |
 | `--merge-compounds` | 連続する名詞複合語を結合 |
 | `--skip-env-config` | スコアラー設定用の環境変数を無視 |
 
 ```bash
-suzume --mode split --lowercase "ABCと東京都"
-suzume --normalize-vu --preserve-symbols "ヴァイオリン、ビオラ"
+suzume --mode split --no-preserve-case "ABCと東京都"
+suzume --no-preserve-vu --preserve-symbols "ヴァイオリン、ビオラ"
 ```
 
 通貨・単位記号、矢印、技術記号、絵文字は、既定でも `OTHER` として残ります。`--preserve-symbols` を指定すると、`、` や `。` など句読点系のトークンも加わります。
 
-値を取るオプションは `--option value` と `--option=value` のどちらの形でも指定できます。
+値を取る長いオプションは `--option value` と `--option=value` のどちらの形でも指定できます。短いオプションの値は別の引数として渡します（`-d PATH`）。`-dPATH` のように値を続けて書く形は未知のオプションになります。
 
-現在のオプション一覧は `suzume --help` で確認できます。`suzume --version`、`suzume -v`、`suzume version` はいずれも、インストール済みネイティブライブラリのバージョンを出力します。バージョン指定は唯一の引数にしてください。
+現在のオプション一覧は `suzume --help` で確認できます。`suzume --version`、`suzume -v`、`suzume version` はいずれも、`suzume <version>` の 1 行を出力して終了ステータス 0 で終了します。後ろに他の引数があっても同じです。行内のほかの場所に使い方の誤りがあれば、そちらが先に報告され、終了ステータスは 2 になります。
 
 ## 辞書
 
-`-d` または `--dict` で UTF-8 テキスト辞書やコンパイル済み `.dic` ファイルを読み込みます。このオプションは複数回指定できます。
+`-d` または `--dictionary` で UTF-8 テキスト辞書やコンパイル済み `.dic` ファイルを読み込みます。このオプションは複数回指定できます。
 
 ```bash
-suzume --dict terms.tsv --dict names.dic "東京スカイツリーへ行く"
+suzume --dictionary terms.tsv --dictionary names.dic "東京スカイツリーへ行く"
 ```
 
 | オプション | 説明 |
 |-----------|------|
-| `-d, --dict PATH` | テキスト辞書またはコンパイル済み `.dic` 辞書を読み込み。複数指定可 |
-| `--no-core-dict` | 同梱コア辞書を読み込まない |
-| `--no-user-dict` | 同梱ユーザー辞書を読み込まない |
+| `-d, --dictionary PATH` | テキスト辞書またはコンパイル済み `.dic` 辞書を読み込み。複数指定可 |
+| `--skip-core-dictionary` | 同梱コア辞書を読み込まない |
+| `--skip-bundled-user-dictionary` | 同梱ユーザー辞書を読み込まない。`-d` で指定した辞書は読み込まれる |
 
-解析器の作成時に発生した警告は標準エラー出力へ書き込まれます。`--dict` で指定した辞書の読み込み時に発生した警告は、現在の CLI では出力されません。
+解析器の作成時と、`-d` で辞書を読み込むたびに発生した警告は、`warning: <テキスト>` の形式で標準エラー出力へ書き込まれます。例: `warning: Skipped dictionary record at line 1: missing POS field`。辞書を読み込めない場合は、`suzume: error: failed to load dictionary: <パス>: <ネイティブのテキスト>` を出力して終了ステータス 1 で終了します。
 
 ## タグ出力
 
@@ -104,23 +103,25 @@ suzume --format tags --tag-max-tags 5 "東京都の天気予報を確認する"
 
 | オプション | 既定値 | 説明 |
 |-----------|--------|------|
-| `--tag-pos POS` | すべて | 1 つの品詞を残す。複数指定可 |
+| `--tag-pos-filter NAME` | すべて | 1 つの品詞を残す。複数指定可 |
 | `--tag-exclude-basic` | 無効 | 原形がひらがなのみのタグを除外 |
-| `--tag-use-surface` | 無効 | 原形ではなく表層形を使用 |
+| `--tag-no-use-base-form` | 無効 | 原形ではなく表層形を使用 |
 | `--tag-min-length N` | `2` | タグの最小文字数を指定 |
 | `--tag-max-tags N` | `0` | タグ件数を制限（`0` は無制限） |
-| `--include-particles` | 無効 | 助詞を含める |
-| `--include-auxiliaries` | 無効 | 助動詞を含める |
-| `--include-formal-nouns` | 無効 | 形式名詞を含める |
-| `--include-low-info` | 無効 | 低情報量の語を含める |
-| `--tag-keep-duplicates` | 無効 | 重複タグを残す |
+| `--tag-no-exclude-particles` | 無効 | 助詞を残す |
+| `--tag-no-exclude-auxiliaries` | 無効 | 助動詞を残す |
+| `--tag-no-exclude-formal-nouns` | 無効 | 形式名詞を残す |
+| `--tag-no-exclude-low-info` | 無効 | 低情報量の語を残す |
+| `--tag-no-remove-duplicates` | 無効 | 重複タグを残す |
 
-`--tag-pos` に指定できるのは `noun`、`verb`、`adjective`、`adverb` だけです。助詞や助動詞を含める場合は `--tag-pos` を省略し、`--include-particles` または `--include-auxiliaries` を使ってください。
+`--tag-pos-filter` に指定できるのは `NOUN`、`VERB`、`ADJ`、`ADV`、`PARTICLE`、`AUX` で、大文字・小文字を区別します。それ以外の名前は使い方の誤りです。`NOUN` は代名詞も含みます。品詞名を指定するとその品詞が結果に含まれるので、`--tag-pos-filter PARTICLE` だけで助詞が返り、`--tag-no-exclude-particles` は不要です。
+
+`tags` 以外の形式と一緒に `--tag-*` フラグを指定すると使い方の誤りになり、`suzume: error: --tag-* options require -f tags` を出力して終了ステータス 2 で終了します。`-f tags` でタグが 1 つもない場合は、何も出力せず終了ステータス 0 で終了します。
 
 ```bash
 suzume --format tags \
-  --tag-pos noun \
-  --tag-pos verb \
+  --tag-pos-filter NOUN \
+  --tag-pos-filter VERB \
   --tag-min-length 1 \
   "本を読む"
 ```
@@ -133,18 +134,56 @@ suzume --format tags \
 |-----|-----|
 | `surface` | 表層形 |
 | `pos` | 英語の品詞 |
-| `lemma` | 原形（キーは `base_form` ではなく `lemma`） |
-| `start`、`end` | `normalized_text` 上のコードポイントオフセット |
+| `base_form` | 原形 |
+| `pos_ja` | 日本語の品詞 |
+| `conj_type`、`conj_form` | `VERB`、`ADJ`、`AUX` の活用型と活用形。ない場合は `null` |
 | `extended_pos` | 拡張品詞コード |
+| `start`、`end` | `normalized_text` 上のコードポイントオフセット |
 | `is_user_dict`、`is_formal_noun`、`is_low_info`、`is_unknown`、`is_from_dictionary` | Python の `Morpheme` と同じ真偽値フラグ |
 | `score` | 候補スコア |
 
+キーは `surface`、`pos`、`base_form`、`pos_ja`、`conj_type`、`conj_form`、`extended_pos`、`start`、`end`、`is_user_dict`、`is_formal_noun`、`is_low_info`、`is_unknown`、`is_from_dictionary`、`score` の順に出力されます。
 
 ```bash
-suzume --lowercase --format json "ABCを検索"
+suzume --no-preserve-case --format json "ABCを検索"
 ```
 
 正規化で入力が変わることがあるため、オフセットで文字列を切り出すなら JSON 出力を使ってください。
+
+## Python オプションとの対応
+
+各フラグは、[Python API](/ja/docs/python) の対応する `Suzume()` または `generate_tags()` のオプションを設定します。既定値を打ち消すフラグは `no` を付けて表します。
+
+| フラグ | Python のオプション |
+|--------|--------------------|
+| `-m, --mode` | `mode` |
+| `--no-preserve-vu` | `preserve_vu=False` |
+| `--no-preserve-case` | `preserve_case=False` |
+| `--preserve-symbols` | `preserve_symbols=True` |
+| `--no-lemmatize` | `lemmatize=False` |
+| `--merge-compounds` | `merge_compounds=True` |
+| `--skip-core-dictionary` | `skip_core_dictionary=True` |
+| `--skip-bundled-user-dictionary` | `skip_bundled_user_dictionary=True` |
+| `--skip-env-config` | `skip_env_config=True` |
+| `-d, --dictionary` | テキストは `load_user_dictionary()`、`.dic` で終わるパスは `load_binary_dictionary()` |
+| `--tag-pos-filter` | `pos_filter` |
+| `--tag-exclude-basic` | `exclude_basic=True` |
+| `--tag-no-use-base-form` | `use_base_form=False` |
+| `--tag-min-length`、`--tag-max-tags` | `min_length`、`max_tags` |
+| `--tag-no-exclude-particles`、`--tag-no-exclude-auxiliaries`、`--tag-no-exclude-formal-nouns`、`--tag-no-exclude-low-info` | 対応する `exclude_*=False` |
+| `--tag-no-remove-duplicates` | `remove_duplicates=False` |
+
+## 環境変数
+
+このコマンドは、次の環境変数をネイティブライブラリ経由で読み取ります。`--skip-env-config` を指定すると、スコアラー用の変数は無視されます。
+
+| 変数 | 効果 |
+|------|------|
+| `SUZUME_SCORER_CONFIG` | スコアラーオプションを上書きする JSON ファイルのパス |
+| `SUZUME_SCORER_{SECTION}_{KEY}` | スコアラーオプションを 1 つ上書きします。`SECTION` は `JOIN`、`SPLIT`、`UNARY`、`BIGRAM`、`VERB`、`INFL` のいずれか、`KEY` はオプションのフィールド名です |
+| `SUZUME_LIB_PATH` | ホイール内のものではなく、このパスの共有ライブラリを読み込みます |
+
+同梱辞書は常にパッケージのデータディレクトリから読み込まれ、`SUZUME_DATA_DIR` は影響しません。
 
 ## 対象範囲
 

@@ -46,13 +46,13 @@ with Suzume() as analyzer:
         print(morpheme.surface, morpheme.pos, morpheme.base_form)
 ```
 
-コンテキストマネージャーを使わない場合は、最後に `close()` を呼び出してください。`close()` は複数回呼び出しても安全です。
+コンテキストマネージャーを使わない場合は、最後に `close()` を呼び出してください。`close()` は複数回呼び出しても安全です。ガベージコレクション時のハンドル解放はベストエフォート（`weakref.finalize`）で、保証されるのは `with` または `close()` による解放です。`close()` 後のインスタンスに `with` で入っても例外にはならず、最初のメンバー呼び出しで例外が発生します。
 
 同じ `Suzume` インスタンスへの呼び出しは直列化されるため、複数の Python スレッドから安全に共有できます。ネイティブ解析を並列実行する場合は、ワーカーごとに別のインスタンスを作成してください。
 
 ## コンストラクタオプション
 
-コンストラクタの引数はすべてキーワード専用です。
+コンストラクタの引数はすべてキーワード専用です。無効なオプションは `SuzumeError` ではなく `ValueError` になります。
 
 | オプション | 型 | 既定値 | 説明 |
 |-----------|----|--------|------|
@@ -62,11 +62,13 @@ with Suzume() as analyzer:
 | `preserve_symbols` | `bool` | `False` | 句読点などの `SYMBOL` を保持。内容を持つ記号と絵文字は設定にかかわらず `OTHER` として保持 |
 | `lemmatize` | `bool` | `True` | 解析後に原形を補正 |
 | `merge_compounds` | `bool` | `False` | 連続する名詞複合語を結合 |
-| `skip_user_dictionary` | `bool` | `False` | 同梱ユーザー辞書を読み込まない |
+| `skip_bundled_user_dictionary` | `bool` | `False` | 同梱ユーザー辞書を読み込まない |
 | `skip_core_dictionary` | `bool` | `False` | 同梱コア辞書を読み込まない |
 | `skip_env_config` | `bool` | `False` | スコアラー設定用の環境変数を無視 |
 | `report_scorer_config` | `bool` | `False` | スコアラー設定の診断を `dictionary_warnings` に追加 |
 | `scorer_options` | `str \| dict \| None` | `None` | JSON 文字列またはマッピングで指定するスコアラーの上書き設定 |
+
+真偽値のオプションには `True` か `False` だけを指定できます。`Suzume(preserve_vu="false")` は `ValueError: invalid preserve_vu: "false" (expected a boolean)` を送出します。`mode` に指定できるのは `normal`、`search`、`split` だけです（`Mode` のメンバーまたはその文字列値）。同梱辞書は常にパッケージのデータディレクトリから読み込まれます。`data_directory` オプションはなく、`SUZUME_DATA_DIR` も参照されません。
 
 通貨・単位記号、矢印、技術記号、絵文字は、既定でも `OTHER` として残ります。`preserve_symbols` が制御するのは、`。` など句読点系の `SYMBOL` トークンです。
 
@@ -94,7 +96,7 @@ with Suzume() as analyzer:
 
 ## 解析と正規化後テキスト
 
-`analyze()` は `list[Morpheme]` を返します。各トークンの `start` と `end` は正規化後テキスト上の Unicode コードポイントオフセットで、入力テキスト上の位置とは異なる場合があります。概念は[オフセット](/ja/docs/analysis-modes#offsets)を参照してください。
+`analyze()` は `tuple[Morpheme, ...]` を返します。各トークンの `start` と `end` は正規化後テキスト上の Unicode コードポイントオフセットで、入力テキスト上の位置とは異なる場合があります。概念は[オフセット](/ja/docs/analysis-modes#offsets)を参照してください。
 
 オフセットが参照する文字列も必要な場合は `analyze_with_normalized_text()` を使います。
 
@@ -105,11 +107,11 @@ with Suzume(preserve_case=False) as analyzer:
     print(result.morphemes)
 ```
 
-戻り値は変更不可（`frozen=True`）の dataclass `AnalysisResult` で、`normalized_text: str` と `morphemes: list[Morpheme]` を持ちます。
+戻り値は dataclass `AnalysisResult`（`frozen=True, slots=True, kw_only=True`）で、`normalized_text: str` と `morphemes: tuple[Morpheme, ...]` を持ちます。結果の dataclass はキーワード引数でのみ構築でき、`__dict__` は持ちません。
 
 ## Morpheme のフィールド
 
-`Morpheme` は変更不可（`frozen=True`）の dataclass です。
+`Morpheme` は `frozen=True, slots=True, kw_only=True` で宣言された dataclass です。
 
 | フィールド | 型 | 説明 |
 |-----------|----|------|
@@ -135,36 +137,32 @@ with Suzume(preserve_case=False) as analyzer:
 
 ## タグ生成
 
-`generate_tags()` は `list[Tag]` を返します。各 `Tag` は `tag` と `pos` のフィールドを持ちます。
+`generate_tags()` は `tuple[Tag, ...]` を返します。各 `Tag` は `tag` と `pos` のフィールドを持ちます。
 
 ```python
 with Suzume() as analyzer:
     tags = analyzer.generate_tags(
         "東京都の天気予報を確認する",
-        pos_filter=["noun", "verb"],
+        pos_filter=["NOUN", "VERB"],
         max_tags=10,
     )
 ```
 
-`pos_filter` には品詞名のイテラブルまたは整数ビットマスクを指定できます。
+`pos_filter` には、品詞名の `str` 1 つか、品詞名の `list`、`tuple`、`set`、`frozenset` を指定できます。名前は `NOUN`、`VERB`、`ADJ`、`ADV`、`PARTICLE`、`AUX` の 6 つだけで、大文字・小文字を区別します。`NOUN` は代名詞（`PRON`）も含みます。既定値は `None` で、`None` または空のコンテナはフィルターを適用せず、フィルター可能な品詞（代名詞を含む名詞、動詞、形容詞、副詞、助詞、助動詞）をすべて選択します。その場合でも、接続詞、記号などその他の品詞は除外されます。代名詞は `exclude_low_info` で除外される場合があります。
 
-| 名前 | ビット |
-|------|-------:|
-| `noun` | `1` |
-| `verb` | `2` |
-| `adjective` | `4` |
-| `adverb` | `8` |
-| `particle` | `16` |
-| `auxiliary` | `32` |
+それ以外の値は `ValueError` になります。整数（`0` を含む）、小文字の名前、ジェネレーター、`dict`、`bytes`、入れ子のリストが該当します。メッセージには、問題の値と受け付ける名前が含まれます。
 
-未知の名前を渡すと `ValueError` が発生します（`SuzumeError` ではありません）。`0` または空のイテラブルは、フィルター可能な品詞（代名詞を含む名詞、動詞、形容詞、副詞、助詞、助動詞）をすべて選択します。空のフィルターでも、接続詞、記号などその他の品詞は除外されます。代名詞も `exclude_low_info` で除外される場合があります。助詞と助動詞は既定で除外されます。結果に含めるには、対応する除外オプションを `False` にしてください。
+```text
+ValueError: invalid pos_filter: "adjective" (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)
+```
+
+`pos_filter` で品詞名を指定すると、その品詞が結果に含まれます。`PARTICLE` や `AUX` を指定すれば、`exclude_particles` や `exclude_auxiliaries` を変更しなくてもそのタグが返ります。
 
 ```python
 with Suzume() as analyzer:
     particles = analyzer.generate_tags(
         "本を読む",
-        pos_filter=["particle"],
-        exclude_particles=False,
+        pos_filter="PARTICLE",
         min_length=1,
     )
 ```
@@ -174,18 +172,20 @@ with Suzume() as analyzer:
 | オプション | 型 | 既定値 | 説明 |
 |-----------|----|--------|------|
 | `exclude_basic` | `bool` | `False` | 原形がひらがなのみの語を除外 |
-| `use_lemma` | `bool` | `True` | 表層形ではなく原形を使用 |
-| `min_length` | `int` | `2` | タグの最小文字数 |
-| `max_tags` | `int` | `0` | 最大件数（`0` は無制限） |
+| `use_base_form` | `bool` | `True` | 表層形ではなく原形を使用 |
+| `min_length` | `int` | `2` | タグの最小文字数（`0` から `4294967295`） |
+| `max_tags` | `int` | `0` | 最大件数（`0` は無制限。`0` から `4294967295`） |
 | `exclude_particles` | `bool` | `True` | 助詞を除外 |
 | `exclude_auxiliaries` | `bool` | `True` | 助動詞を除外 |
 | `exclude_formal_nouns` | `bool` | `True` | 形式名詞を除外 |
 | `exclude_low_info` | `bool` | `True` | 低情報量の語を除外 |
 | `remove_duplicates` | `bool` | `True` | 重複タグを除去 |
 
+`min_length` と `max_tags` には整数と、`2.0` のように整数値の float を指定できます。小数、`NaN`、真偽値、負の値、`4294967295` を超える値は `ValueError` になります。
+
 ## ユーザー辞書
 
-`load_user_dict()` は現行の TSV または旧形式の CSV テキストを読み込みます。戻り値は、活用形を展開した後にインストールされたエントリ数です。
+`load_user_dictionary()` はタブ区切りの辞書テキストを読み込みます。戻り値は、活用形を展開した後にインストールされたエントリ数です。
 
 ```python
 from suzume import Suzume
@@ -193,26 +193,26 @@ from suzume import Suzume
 dictionary = "食べ直す\tVERB\tGODAN_SA\n"
 
 with Suzume() as analyzer:
-    expanded_count = analyzer.load_user_dict(dictionary)
+    expanded_count = analyzer.load_user_dictionary(dictionary)
     print(expanded_count)
 ```
 
-`load_user_dict()` と `load_binary_dict()` は、辞書を読み込めない場合に `SuzumeError` を送出します。コンパイル済みの `.dic` 辞書は `load_binary_dict(bytes)` で読み込みます。`clear_user_dictionaries()` は呼び出し側が読み込んだ辞書を削除しますが、同梱ユーザー辞書は残します。
+`load_user_dictionary()` と `load_binary_dictionary()` はどちらも、インストールされたエントリ数を `int` で返します。この値は常に 1 以上です。エントリを 1 つもインストールできない辞書ソースや、解析できない形式（カンマ区切りの行など）は `SuzumeError` を送出します。コンパイル済みの `.dic` 辞書は `load_binary_dictionary(bytes)` で読み込みます。`clear_user_dictionaries()` は呼び出し側が読み込んだ辞書を削除しますが、同梱ユーザー辞書は残します。
 
 ```python
 from pathlib import Path
 from suzume import Suzume
 
 with Suzume() as analyzer:
-    analyzer.load_binary_dict(Path("custom.dic").read_bytes())
+    analyzer.load_binary_dictionary(Path("custom.dic").read_bytes())
     analyzer.clear_user_dictionaries()
 ```
 
-`has_core_dictionary` は同梱コア辞書が読み込まれているかを返します。`dictionary_warnings` は辞書読み込み、解析、スコアラー設定の診断を返します。
+`has_core_dictionary` は同梱コア辞書が読み込まれているかを返します。`dictionary_warnings` は辞書読み込み、解析、スコアラー設定の診断をタプルで返します。診断がなければ空です。
 
 ## エラー
 
-ネイティブ処理の失敗時は、`RuntimeError` のサブクラスである `SuzumeError` が送出されます。`code` 属性は安定した `ErrorCode` 値なので、メッセージを解析せずに処理を分岐できます。
+ネイティブ処理の失敗時は、`RuntimeError` のサブクラスである `SuzumeError` が送出されます。`code` 属性は安定した `ErrorCode` 値なので、メッセージを解析せずに処理を分岐できます。`operation` 属性は失敗した呼び出しを、リテラル型 `Operation` の値（`"create"`、`"analyze"`、`"generate_tags"`、`"load_user_dictionary"`、`"load_binary_dictionary"`、`"clear_user_dictionaries"`、`"mode"`、`"dictionary_warnings"`、`"has_core_dictionary"`、`"version"`）で示します。メッセージはネイティブライブラリ自身のテキストです。コンストラクタは `SuzumeError(message, code=ErrorCode.INTERNAL, *, operation=None)` です。
 
 ```python
 from suzume import ErrorCode, Suzume, SuzumeError
@@ -234,30 +234,33 @@ except SuzumeError as error:
 | `OUT_OF_MEMORY` | `5` |
 | `INVALID_INPUT` | `6` |
 | `INTERNAL` | `7` |
+| `UNKNOWN` | `255` |
+
+`UNKNOWN` はバインディング用に予約された値で、`0` から `7` の範囲外のネイティブコードは `UNKNOWN` として報告されます。
 
 | 状況 | 送出される例外 |
 |------|---------------|
 | ネイティブ側の失敗 | 対応する `ErrorCode` の `SuzumeError` |
-| `close()` 後のインスタンスの使用（再度の `close()` を除く） | `INTERNAL` の `SuzumeError` |
-| 解析対象のテキスト、ユーザー辞書データ、`scorer_options`（文字列またはマッピング）に対になっていないサロゲートがある（ネイティブ呼び出し前に検出） | `INVALID_UTF8` の `SuzumeError` |
-| 未知の `pos_filter` 名 | `ValueError`（`SuzumeError` ではない） |
+| `close()` 後のインスタンスの使用（再度の `close()` を除く） | `INVALID_INPUT` で、メッセージ `Suzume instance has been released` の `SuzumeError`。この確認はオプションや引数の検証より先に行われます |
+| 無効なオプションまたは引数。`mode`、`pos_filter`、サイズ、真偽値、型の違う `text`（`invalid text: 123 (expected a string)`）や辞書（`invalid dictionary: "x" (expected binary data)`）、テキスト・辞書データ・`scorer_options` に含まれる対になっていないサロゲート（`invalid text: contains an unpaired surrogate`） | `ValueError`（`SuzumeError` ではない） |
 
 ## API 概要
 
 | メンバー | 説明 |
 |---------|------|
 | `Suzume(*, ...)` | 解析器を作成 |
-| `analyze(text)` | `list[Morpheme]` を返す |
+| `analyze(text)` | `tuple[Morpheme, ...]` を返す |
 | `analyze_with_normalized_text(text)` | `AnalysisResult` を返す |
-| `generate_tags(text, *, ...)` | フィルター済みのキーワードタグを返す |
+| `generate_tags(text, *, ...)` | フィルター済みのキーワードタグを `tuple[Tag, ...]` で返す |
 | `mode` | 解析モードを取得または変更 |
-| `load_user_dict(text)` | TSV または CSV テキストを読み込み、展開後エントリ数を返す |
-| `load_binary_dict(data)` | コンパイル済み辞書を読み込む |
+| `load_user_dictionary(text)` | TSV テキストを読み込み、展開後エントリ数を返す |
+| `load_binary_dictionary(data)` | コンパイル済み辞書を読み込み、エントリ数を返す |
 | `clear_user_dictionaries()` | 呼び出し側が読み込んだ辞書を削除 |
-| `dictionary_warnings` | 辞書とスコアラーの診断を返す |
+| `dictionary_warnings` | 辞書とスコアラーの診断をタプルで返す |
 | `has_core_dictionary` | コア辞書が読み込まれているかを返す |
 | `close()` | ネイティブハンドルを解放 |
 | `suzume.version()` | モジュールレベル関数。ネイティブライブラリのバージョンを返す |
+| `suzume.__version__` | インストール済み Python パッケージのバージョン |
 
 ## 関連ページ
 
