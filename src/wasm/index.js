@@ -126,7 +126,6 @@ const EXTENDED_OPTION_DEFAULTS = {
     skipEnvConfig: false,
     reportScorerConfig: false,
     scorerOptions: null,
-    dataDirectory: null,
 };
 /** Look up a caller-supplied name in a table, ignoring inherited keys such as `constructor`. */
 function ownEntry(table, key) {
@@ -177,6 +176,11 @@ function scorerOptionsJson(value) {
                 if (typeof member === 'string') {
                     assertWellFormedUtf16('create', 'scorer_options', member);
                 }
+                else if (member === undefined ||
+                    (typeof member === 'number' && !Number.isFinite(member))) {
+                    // JSON.stringify would write null or drop the member; JSON has no such value.
+                    throw invalidInput('create', 'invalid scorer_options: not serializable as JSON');
+                }
                 return member;
             });
         }
@@ -193,16 +197,20 @@ function scorerOptionsJson(value) {
     }
     return json;
 }
-const EXTENDED_BOOL_FIELDS = [
-    'preserveVu',
-    'preserveCase',
-    'preserveSymbols',
+// Boolean options in C struct field order, split where `mode` sits between them;
+// options are validated in this order so every binding reports the same one first.
+const EXTENDED_BOOL_FIELDS_BEFORE_MODE = ['preserveVu', 'preserveCase', 'preserveSymbols'];
+const EXTENDED_BOOL_FIELDS_AFTER_MODE = [
     'lemmatize',
     'mergeCompounds',
     'skipBundledUserDictionary',
     'skipCoreDictionary',
-    'skipEnvConfig',
     'reportScorerConfig',
+    'skipEnvConfig',
+];
+const EXTENDED_BOOL_FIELDS = [
+    ...EXTENDED_BOOL_FIELDS_BEFORE_MODE,
+    ...EXTENDED_BOOL_FIELDS_AFTER_MODE,
 ];
 // As with construction options, this is checked against suzume_init_tag_options.
 const TAG_OPTION_DEFAULTS = {
@@ -217,15 +225,16 @@ const TAG_OPTION_DEFAULTS = {
     excludeLowInfo: true,
     removeDuplicates: true,
 };
-const TAG_BOOL_FIELDS = [
-    'excludeBasic',
-    'useBaseForm',
+// Boolean tag options in C struct field order, split where the size fields sit between them.
+const TAG_BOOL_FIELDS_BEFORE_SIZES = ['excludeBasic', 'useBaseForm'];
+const TAG_BOOL_FIELDS_AFTER_SIZES = [
     'excludeParticles',
     'excludeAuxiliaries',
     'excludeFormalNouns',
     'excludeLowInfo',
     'removeDuplicates',
 ];
+const TAG_BOOL_FIELDS = [...TAG_BOOL_FIELDS_BEFORE_SIZES, ...TAG_BOOL_FIELDS_AFTER_SIZES];
 // Each name's native SUZUME_TAG_POS_* bit.
 const TAG_POS_FILTER_BITS = {
     NOUN: 1,
@@ -301,6 +310,12 @@ const registry = new FinalizationRegistry((ref) => {
         ref.handle = 0;
     }
 });
+/** Validate `value` as the string argument `name`: a string with a UTF-8 encoding. */
+function utf8Argument(operation, name, value) {
+    const text = stringArgument(operation, name, value);
+    assertWellFormedUtf16(operation, name, text);
+    return text;
+}
 /** Rejects an unpaired surrogate, which has no UTF-8 encoding, as invalid input named `name`. */
 function assertWellFormedUtf16(operation, name, value) {
     for (let idx = 0; idx < value.length; idx++) {
@@ -344,9 +359,8 @@ function allocUtf8(module, value) {
  * own instance, since a WebAssembly module belongs to the thread that loaded it.
  *
  * Error contract note: under the WebAssembly build, a memory-allocation failure
- * aborts the module rather than returning NULL, so the C++ allocation-failure
- * path (which maps to a NULL return and a thrown Error on native/Python) is
- * effectively unreachable here.
+ * aborts the module rather than returning NULL, so the allocation-failure path
+ * (an `Expected` error in C++, a `SuzumeError` in Python) is unreachable here.
  */
 export class Suzume {
     constructor(module, handle) {
@@ -371,9 +385,12 @@ export class Suzume {
      *   and text when the library rejects the configuration
      */
     static async create(options) {
+        for (const field of EXTENDED_BOOL_FIELDS_BEFORE_MODE) {
+            booleanOption('create', field, options?.[field]);
+        }
         const modeValue = options?.mode === undefined ? EXTENDED_OPTION_DEFAULTS.mode : options.mode;
         const mode = modeCode('create', modeValue);
-        for (const field of EXTENDED_BOOL_FIELDS) {
+        for (const field of EXTENDED_BOOL_FIELDS_AFTER_MODE) {
             booleanOption('create', field, options?.[field]);
         }
         const scorerJson = scorerOptionsJson(options?.scorerOptions);
@@ -433,8 +450,7 @@ export class Suzume {
     /**
      * Current analysis mode for this instance.
      *
-     * @throws {SuzumeError} InvalidInput for a name other than normal, search or
-     *   split, or after {@link destroy}
+     * @throws {SuzumeError} InvalidInput after {@link destroy}
      */
     get mode() {
         this.ensureAlive('mode');
@@ -444,7 +460,12 @@ export class Suzume {
         }
         return mode;
     }
-    /** Change analysis mode without reloading dictionaries. */
+    /**
+     * Change analysis mode without reloading dictionaries.
+     *
+     * @throws {SuzumeError} InvalidInput for a name other than normal, search or
+     *   split, or after {@link destroy}
+     */
     set mode(value) {
         this.ensureAlive('mode');
         if (this.module._suzume_set_mode(this.handle, modeCode('mode', value)) !== 1) {
@@ -458,7 +479,7 @@ export class Suzume {
      */
     analyzeWithNormalizedText(text) {
         this.ensureAlive('analyze');
-        return this.withUtf8String('analyze', 'text', text, (textPtr, textByteLength) => {
+        return this.withUtf8(utf8Argument('analyze', 'text', text), (textPtr, textByteLength) => {
             const resultPtr = this.module._suzume_analyze_n(this.handle, textPtr, textByteLength);
             if (resultPtr === 0) {
                 throw nativeError(this.module, 'analyze');
@@ -482,22 +503,26 @@ export class Suzume {
      */
     generateTags(text, options) {
         this.ensureAlive('generate_tags');
+        const validText = utf8Argument('generate_tags', 'text', text);
         let posFilter = 0;
         let minLength = TAG_OPTION_DEFAULTS.minLength;
         let maxTags = TAG_OPTION_DEFAULTS.maxTags;
         if (options) {
             posFilter = tagPosFilter(options.posFilter);
+            for (const field of TAG_BOOL_FIELDS_BEFORE_SIZES) {
+                booleanOption('generate_tags', field, options[field]);
+            }
             if (options.minLength !== undefined) {
                 minLength = sizeOption('generate_tags', 'minLength', options.minLength);
             }
             if (options.maxTags !== undefined) {
                 maxTags = sizeOption('generate_tags', 'maxTags', options.maxTags);
             }
-            for (const field of TAG_BOOL_FIELDS) {
+            for (const field of TAG_BOOL_FIELDS_AFTER_SIZES) {
                 booleanOption('generate_tags', field, options[field]);
             }
         }
-        return this.withUtf8String('generate_tags', 'text', text, (textPtr, textByteLength) => {
+        return this.withUtf8(validText, (textPtr, textByteLength) => {
             if (options) {
                 const optionsPtr = this.module._malloc(C_LAYOUTS.tagOptions.size);
                 try {
@@ -524,15 +549,27 @@ export class Suzume {
      * Add entries from tab-separated dictionary text. Loads are additive; a
      * failed load leaves earlier dictionaries installed.
      *
-     * @param data - Rows of `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`
+     * @param data - Rows of `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`, as
+     *   text or as its UTF-8 bytes (bytes that are not UTF-8 fail with the
+     *   library's own parse error)
      * @returns The number of installed entries (always at least 1)
      * @throws {SuzumeError} with the native code and text when the source cannot
-     *   be loaded (an empty or entry-less source included), InvalidInput for a
-     *   non-string, or after {@link destroy}
+     *   be loaded (an empty or entry-less source included), InvalidInput for
+     *   anything but a string or a Uint8Array, or after {@link destroy}
      */
     loadUserDictionary(data) {
         this.ensureAlive('load_user_dictionary');
-        const installed = this.withUtf8String('load_user_dictionary', 'dictionary', data, (dataPtr, dataByteLength) => this.module._suzume_load_user_dictionary(this.handle, dataPtr, dataByteLength));
+        const load = (dataPtr, dataByteLength) => this.module._suzume_load_user_dictionary(this.handle, dataPtr, dataByteLength);
+        let installed;
+        if (data instanceof Uint8Array) {
+            installed = this.withBytes(data, load);
+        }
+        else if (typeof data === 'string') {
+            installed = this.withUtf8(utf8Argument('load_user_dictionary', 'dictionary', data), load);
+        }
+        else {
+            throw invalidInput('load_user_dictionary', `invalid dictionary: ${renderValue(data)} (expected a string or binary data)`);
+        }
         if (installed === 0) {
             throw nativeError(this.module, 'load_user_dictionary');
         }
@@ -552,15 +589,7 @@ export class Suzume {
         if (!(data instanceof Uint8Array)) {
             throw invalidInput('load_binary_dictionary', `invalid dictionary: ${renderValue(data)} (expected binary data)`);
         }
-        const dataPtr = this.module._malloc(data.byteLength);
-        let installed;
-        try {
-            heapBytes(this.module).set(data, dataPtr);
-            installed = this.module._suzume_load_binary_dictionary(this.handle, dataPtr, data.byteLength);
-        }
-        finally {
-            this.module._free(dataPtr);
-        }
+        const installed = this.withBytes(data, (dataPtr, dataByteLength) => this.module._suzume_load_binary_dictionary(this.handle, dataPtr, dataByteLength));
         if (installed === 0) {
             throw nativeError(this.module, 'load_binary_dictionary');
         }
@@ -629,10 +658,19 @@ export class Suzume {
             throw new SuzumeError(RELEASED_MESSAGE, ErrorCode.InvalidInput, { operation });
         }
     }
-    /** Validate `value` as the string argument `name`, then pass it to `body` as UTF-8. */
-    withUtf8String(operation, name, value, body) {
-        const text = stringArgument(operation, name, value);
-        assertWellFormedUtf16(operation, name, text);
+    /** Copy `data` into WASM memory for the duration of `body`. */
+    withBytes(data, body) {
+        const pointer = this.module._malloc(data.byteLength);
+        try {
+            heapBytes(this.module).set(data, pointer);
+            return body(pointer, data.byteLength);
+        }
+        finally {
+            this.module._free(pointer);
+        }
+    }
+    /** Pass an already validated string to `body` as UTF-8 in WASM memory. */
+    withUtf8(text, body) {
         const { pointer, payloadByteLength } = allocUtf8(this.module, text);
         try {
             return body(pointer, payloadByteLength);

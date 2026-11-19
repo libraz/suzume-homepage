@@ -57,6 +57,10 @@ export type AnalysisMode = 'normal' | 'search' | 'split';
 /**
  * Options for creating a Suzume instance. Unknown keys are ignored at runtime;
  * TypeScript rejects them at compile time.
+ *
+ * There is no data-directory option: the dictionaries are embedded in the
+ * WebAssembly binary, and user dictionaries are loaded with
+ * {@link Suzume.loadUserDictionary} or {@link Suzume.loadBinaryDictionary}.
  */
 export interface SuzumeOptions {
     /** Preserve ヴ (don't normalize to ビ etc.), default: true */
@@ -187,9 +191,8 @@ export interface TagOptions {
  * own instance, since a WebAssembly module belongs to the thread that loaded it.
  *
  * Error contract note: under the WebAssembly build, a memory-allocation failure
- * aborts the module rather than returning NULL, so the C++ allocation-failure
- * path (which maps to a NULL return and a thrown Error on native/Python) is
- * effectively unreachable here.
+ * aborts the module rather than returning NULL, so the allocation-failure path
+ * (an `Expected` error in C++, a `SuzumeError` in Python) is unreachable here.
  */
 export declare class Suzume {
     private module;
@@ -224,11 +227,15 @@ export declare class Suzume {
     /**
      * Current analysis mode for this instance.
      *
+     * @throws {SuzumeError} InvalidInput after {@link destroy}
+     */
+    get mode(): AnalysisMode;
+    /**
+     * Change analysis mode without reloading dictionaries.
+     *
      * @throws {SuzumeError} InvalidInput for a name other than normal, search or
      *   split, or after {@link destroy}
      */
-    get mode(): AnalysisMode;
-    /** Change analysis mode without reloading dictionaries. */
     set mode(value: AnalysisMode);
     /**
      * Analyze text and return the exact normalized text used for offsets.
@@ -250,13 +257,15 @@ export declare class Suzume {
      * Add entries from tab-separated dictionary text. Loads are additive; a
      * failed load leaves earlier dictionaries installed.
      *
-     * @param data - Rows of `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`
+     * @param data - Rows of `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`, as
+     *   text or as its UTF-8 bytes (bytes that are not UTF-8 fail with the
+     *   library's own parse error)
      * @returns The number of installed entries (always at least 1)
      * @throws {SuzumeError} with the native code and text when the source cannot
-     *   be loaded (an empty or entry-less source included), InvalidInput for a
-     *   non-string, or after {@link destroy}
+     *   be loaded (an empty or entry-less source included), InvalidInput for
+     *   anything but a string or a Uint8Array, or after {@link destroy}
      */
-    loadUserDictionary(data: string): number;
+    loadUserDictionary(data: string | Uint8Array): number;
     /**
      * Add a compiled binary dictionary (.dic) as a user dictionary.
      *
@@ -297,8 +306,10 @@ export declare class Suzume {
      */
     destroy(): void;
     private ensureAlive;
-    /** Validate `value` as the string argument `name`, then pass it to `body` as UTF-8. */
-    private withUtf8String;
+    /** Copy `data` into WASM memory for the duration of `body`. */
+    private withBytes;
+    /** Pass an already validated string to `body` as UTF-8 in WASM memory. */
+    private withUtf8;
     private consumeTags;
     private parseResult;
     private posLabel;
