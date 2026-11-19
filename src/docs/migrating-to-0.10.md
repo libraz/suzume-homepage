@@ -5,7 +5,7 @@ description: "Every breaking change in Suzume 0.10 by surface: npm, Python, C++,
 
 # Migrating to 0.10
 
-Suzume 0.10 changes the public interface of every binding at once, and none of the old names remain as aliases. Most changes are renames that fail at compile or import time. The ones in [Changes on every surface](#changes-on-every-surface) keep their names and change behaviour, so read that section first.
+Suzume 0.10.0 changes the public interface of every binding at once, and none of the old names remain as aliases. Most changes are renames that fail at compile or import time. The ones in [Changes on every surface](#changes-on-every-surface) keep their names and change behaviour, so read that section first.
 
 ## Changes on every surface
 
@@ -91,7 +91,7 @@ Calling `value()`, `*` or `->` on an `Expected` that holds an error calls `std::
 | Label functions return `NULL` for none or out-of-range codes | They never return `NULL`: `suzume_pos_label` returns `"OTHER"`, `suzume_extended_pos_label` returns `"UNKNOWN"`, the conjugation label functions return `""` | Labels are always printable; compare the code to tell an invalid value from a real `OTHER` |
 | Error text starts with the function name | The `suzume_<name>: ` prefix is removed | See [Changes on every surface](#changes-on-every-surface) |
 
-Unchanged but newly specified: the four `suzume_generate_tags*` functions keep their names, and `NULL` options in the `_with_options` pair mean the defaults. New: `suzume_mode_t` and `suzume_tag_pos_t` typedefs, `SUZUME_*_FIELD_*` index enums for the `offsetof` functions, and `suzume_pos_label_ja()`.
+Unchanged but newly specified: the four `suzume_generate_tags*` functions keep their names, and `NULL` options in the `_with_options` pair mean the defaults. Bit n of `pos_filter` selects POS code n+1, a non-zero `pos_filter` is a whitelist, and an unknown bit selects nothing, so a mask of only unknown bits yields no tags. New: `suzume_mode_t` and `suzume_tag_pos_t` typedefs, `SUZUME_*_FIELD_*` index enums for the `offsetof` functions, and `suzume_pos_label_ja()`.
 
 ## Command-line tools
 
@@ -115,6 +115,10 @@ The Python `suzume` command and the native `suzume-cli` use the same flags. A fl
 | Native `test -f FILE` and `test benchmark -f FILE` | `--file FILE` | `-f` means the output format everywhere |
 | A dictionary that fails to load prints a CLI-specific message | `<prog>: error: failed to load dictionary: <path>: <native text>`, exit 1 | One message shape in both tools |
 | Native `--version` prints a second description line | One line: `<prog> <version>` | Same output in both tools |
+| Python `suzume --version extra` and `suzume version extra` exit 2 | They print the version and exit 0, as `suzume-cli` does; a usage error elsewhere on the line still exits 2 first | Same parsing in both tools |
+| Python `suzume` accepts attached short values such as `-dPATH` and `-fjson` | Unknown option, exit 2; write `-d PATH` and `-f json`, or `--dictionary=PATH` (long options keep `--option=value`) | Same parsing in both tools |
+| Invalid values report `(expected normal, search, or split)` | `invalid mode: fast (expected one of: normal, search, split)`; `-f` and `--tag-pos-filter` use the same shape | Same wording as the binding option errors |
+| `suzume-cli` messages after `error:`, `warning:` or `info:` start with a capital letter | They start lowercase, for example `info: loaded dictionary: PATH` | One style for every message |
 | The native CLI does not print warnings for a `-d` file; the Python CLI fills `-f chasen` conjugation columns whenever a token has them | Both print dictionary warnings after each `-d` load; `-f chasen` fills the conjugation columns only for `VERB`, `ADJ` and `AUX` and prints `*` otherwise | Both tools produce the same output, and chasen readers take `*` as non-conjugating |
 
 `suzume-cli dict --interactive` is now accepted as the long form of `dict -i`.
@@ -128,10 +132,24 @@ Source rows are `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`. The old layou
 | Legacy TSV with reading and a numeric cost in column 4 | `Removed legacy TSV layout at line N: column 4 is a numeric cost; rows are surface, POS[, conj_type][, base_form]` | The cost column never affected matching |
 | A numeric third column, silently dropped | `Removed cost column at line N: column 3 is numeric; rows are surface, POS[, conj_type][, base_form]`; write a numeric base form in column 4 with column 3 empty | A dropped value hid a mistake |
 | Comma-separated rows | `Removed legacy CSV layout at line N; use tab-separated rows` | One delimiter |
-| A compiled binary dictionary with zero entries loads | It fails with `Dictionary contains no entries` | Every loader treats zero entries as a failure |
+| A malformed quoted field fails with `Invalid legacy CSV quoting at line N: <detail>` | `Invalid quoting at line N: <detail>` | The CSV layout no longer exists |
 
 The POS column keeps its full set of spellings, including long names, Japanese names, `SYM` and `PHRASE`.
 
 ## Go
 
-go-suzume adopts these C ABI changes in its own release, published right after Suzume 0.10.0. A go-suzume build made for the 0.9 library refuses to load the 0.10 library at startup.
+go-suzume adopts these changes in its own release, published after Suzume 0.10.0. It checks the C ABI revision at program start and panics with `suzume: C ABI mismatch: …; run 'make lib' to rebuild` when the header and the linked library disagree.
+
+| Before | After | Why |
+|--------|-------|-----|
+| `Options` with three fields and `NewWithOptions(Options)`; `ExtendedOptions`, `DefaultExtendedOptions()`, `NewWithExtendedOptions()` | One `Options` with every field, `DefaultOptions()` and `NewWithOptions(opts Options) (*Suzume, error)`; the zero value of `Options` is not the default | One options type |
+| `Analyze`, `AnalyzeWithNormalizedText`, `GenerateTags`, `GenerateTagsWithOptions` return only the result | They also return an `error` | A failure and an empty result look different |
+| `LoadUserDictionary` and `LoadBinaryDictionary` return `error`; `LoadUserDictionaryCount` | Both return `(int, error)` with the installed entry count; `LoadUserDictionaryCount` is removed | One loader per format, returning the count |
+| `LastError()`, `LastErrorCode()` | Removed; inspect the returned `*Error` | The error travels with the result |
+| `Error.Message` joins the operation and the native text as `operation: text` | `*Error` has `Code`, `Op` and `Message`; `Message` is the native text unchanged, or `<op> failed` when the library gives none | Same text as the other bindings; branch on `Code` and `Op` |
+| Calls on a closed instance fail with a Go-specific error | `ErrorCodeInvalidInput`, `Suzume instance has been released`; `errors.Is(err, suzume.ErrClosed)` is true | One message and one code for one condition |
+| Out-of-range `MinLength` and `MaxTags` are clamped | `invalid min_length: -1 (expected an integer from 0 to 4294967295)` (same for `max_tags`); an invalid mode or POS mask fails the same way | Same validation and text as npm and Python |
+| `TagOptions.UseLemma`, `Options.SkipUserDictionary`, `Options.ScorerOptionsJSON` | `UseBaseForm`, `SkipBundledUserDictionary`, `ScorerOptions` | Same names as the other bindings |
+| `TagOptions.POSFilter` is a `uint8` | It is a `TagPOS`; the `POS*` constants keep their values, and `POSNoun` also admits pronouns | A named type for the mask |
+
+New: `ErrorCodeUnknown` (255) and `ErrClosed`. `AnalysisMode` is a `uint8` with the same constant values.

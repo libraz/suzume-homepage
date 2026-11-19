@@ -5,7 +5,7 @@ description: "Suzume 0.10 の破壊的変更を npm、Python、C++、C ABI、両
 
 # 0.10 への移行
 
-Suzume 0.10 では、すべてのバインディングの公開インターフェースを一度に変更します。旧名は別名としても残りません。ほとんどは名前の変更なので、コンパイル時や import 時にエラーになります。[全サーフェス共通の変更](#全サーフェス共通の変更) にあるものは名前が同じまま動作が変わるので、先に確認してください。
+Suzume 0.10.0 では、すべてのバインディングの公開インターフェースを一度に変更します。旧名は別名としても残りません。ほとんどは名前の変更なので、コンパイル時や import 時にエラーになります。[全サーフェス共通の変更](#全サーフェス共通の変更) にあるものは名前が同じまま動作が変わるので、先に確認してください。
 
 ## 全サーフェス共通の変更
 
@@ -91,7 +91,7 @@ Suzume 0.10 では、すべてのバインディングの公開インターフ�
 | ラベル関数が、該当なしや範囲外のコードで `NULL` を返す | `NULL` を返さない。`suzume_pos_label` は `"OTHER"`、`suzume_extended_pos_label` は `"UNKNOWN"`、活用ラベル関数は `""` を返す | ラベルを常に表示できるようにするため。不正な値と本来の `OTHER` を区別するときはコードを比べる |
 | エラー文が関数名で始まる | `suzume_<name>: ` の接頭辞を外す | [全サーフェス共通の変更](#全サーフェス共通の変更) を参照 |
 
-名前は変わらず、仕様を明文化したもの：4 つの `suzume_generate_tags*` 関数は名前を維持し、`_with_options` の 2 関数で options に `NULL` を渡すと既定値になります。追加：`suzume_mode_t` と `suzume_tag_pos_t` の typedef、`offsetof` 関数用の `SUZUME_*_FIELD_*` インデックス列挙、`suzume_pos_label_ja()`。
+名前は変わらず、仕様を明文化したもの：4 つの `suzume_generate_tags*` 関数は名前を維持し、`_with_options` の 2 関数で options に `NULL` を渡すと既定値になります。`pos_filter` のビット n は品詞コード n+1 を選び、0 以外の `pos_filter` は許可リストとして働きます。未知のビットは何も選ばないので、未知のビットだけのマスクではタグが 1 つも出ません。追加：`suzume_mode_t` と `suzume_tag_pos_t` の typedef、`offsetof` 関数用の `SUZUME_*_FIELD_*` インデックス列挙、`suzume_pos_label_ja()`。
 
 ## コマンドラインツール
 
@@ -115,6 +115,10 @@ Python の `suzume` コマンドとネイティブの `suzume-cli` は同じフ�
 | ネイティブの `test -f FILE` と `test benchmark -f FILE` | `--file FILE` | `-f` はどこでも出力形式を表すようにするため |
 | 辞書の読み込みに失敗したときのメッセージが CLI ごとに違う | `<prog>: error: failed to load dictionary: <path>: <native text>`、終了コード 1 | 両ツールでメッセージの形を揃えるため |
 | ネイティブの `--version` が説明の行も出力する | `<prog> <version>` の 1 行 | 両ツールで同じ出力にするため |
+| Python の `suzume --version extra` と `suzume version extra` は終了コード 2 で終わる | `suzume-cli` と同じく、バージョンを出力して終了コード 0 で終わる。同じ行のほかの箇所に使い方の誤りがあれば、先にそちらで終了コード 2 になる | 両ツールで解析を揃えるため |
+| Python の `suzume` は `-dPATH` や `-fjson` のように短いオプションに値を続けて書ける | 未知のオプションとして終了コード 2。`-d PATH`、`-f json`、または `--dictionary=PATH` と書く（長いオプションは `--option=value` のまま使える） | 両ツールで解析を揃えるため |
+| 不正な値のエラーが `(expected normal, search, or split)` の形 | `invalid mode: fast (expected one of: normal, search, split)`。`-f` と `--tag-pos-filter` も同じ形 | バインディングのオプションエラーと同じ文言にするため |
+| `suzume-cli` の `error:`、`warning:`、`info:` に続くメッセージが大文字で始まる | 小文字で始まる。例：`info: loaded dictionary: PATH` | すべてのメッセージを同じ書き方にするため |
 | ネイティブ CLI は `-d` のファイルの警告を出さない。Python CLI は、`-f chasen` の活用列を値があれば常に埋める | どちらも `-d` の読み込みごとに辞書の警告を出す。`-f chasen` は `VERB`、`ADJ`、`AUX` のときだけ活用列を埋め、それ以外は `*` を出す | 両ツールで同じ出力にするため。chasen 形式の読み手は `*` を活用しない語として扱う |
 
 `suzume-cli dict --interactive` を `dict -i` の長い形として受け付けるようになります。
@@ -128,10 +132,24 @@ Python の `suzume` コマンドとネイティブの `suzume-cli` は同じフ�
 | 読みと数値のコストを第 4 列に持つ旧 TSV | `Removed legacy TSV layout at line N: column 4 is a numeric cost; rows are surface, POS[, conj_type][, base_form]` | コスト列はマッチングに影響していなかったため |
 | 数値の第 3 列を黙って捨てる | `Removed cost column at line N: column 3 is numeric; rows are surface, POS[, conj_type][, base_form]`。数値の原形は、第 3 列を空にして第 4 列に書く | 値を黙って捨てると誤りが隠れるため |
 | カンマ区切りの行 | `Removed legacy CSV layout at line N; use tab-separated rows` | 区切り文字を 1 つにするため |
-| エントリが 0 件のコンパイル済みバイナリ辞書を読み込める | `Dictionary contains no entries` で失敗する | どのローダーでも 0 件を失敗として扱うため |
+| 引用符の閉じていないフィールドは `Invalid legacy CSV quoting at line N: <detail>` で失敗する | `Invalid quoting at line N: <detail>` | CSV 形式はもう存在しないため |
 
 品詞の列は、長い名前、日本語名、`SYM`、`PHRASE` を含むすべての表記を引き続き受け付けます。
 
 ## Go
 
-go-suzume は、これらの C ABI の変更を Suzume 0.10.0 の直後に出す自身のリリースで取り込みます。0.9 のライブラリ向けにビルドした go-suzume は、起動時に 0.10 のライブラリの読み込みを拒否します。
+go-suzume は、これらの変更を Suzume 0.10.0 の後に出す自身のリリースで取り込みます。go-suzume はプログラムの起動時に C ABI のリビジョンを確認し、ヘッダーとリンクしたライブラリが食い違うと `suzume: C ABI mismatch: …; run 'make lib' to rebuild` で panic します。
+
+| 変更前 | 変更後 | 理由 |
+|--------|--------|------|
+| 3 フィールドの `Options` と `NewWithOptions(Options)`。`ExtendedOptions`、`DefaultExtendedOptions()`、`NewWithExtendedOptions()` | すべてのフィールドを持つ 1 つの `Options`、`DefaultOptions()`、`NewWithOptions(opts Options) (*Suzume, error)`。`Options` のゼロ値は既定値ではない | オプションの型を 1 つにするため |
+| `Analyze`、`AnalyzeWithNormalizedText`、`GenerateTags`、`GenerateTagsWithOptions` は結果だけを返す | `error` も返す | 失敗と空の結果を区別するため |
+| `LoadUserDictionary` と `LoadBinaryDictionary` は `error` を返す。`LoadUserDictionaryCount` | どちらも登録したエントリ数とともに `(int, error)` を返す。`LoadUserDictionaryCount` は削除 | 形式ごとにローダーを 1 つにし、件数を返すため |
+| `LastError()`、`LastErrorCode()` | 削除。返された `*Error` を調べる | エラーは結果と一緒に返るため |
+| `Error.Message` は操作名とネイティブのテキストを `operation: text` の形でつなぐ | `*Error` は `Code`、`Op`、`Message` を持つ。`Message` はネイティブのテキストそのままで、ライブラリがテキストを返さないときは `<op> failed` | ほかのバインディングと同じテキストにするため。分岐には `Code` と `Op` を使う |
+| 閉じたインスタンスの呼び出しは Go 独自のエラーで失敗する | `ErrorCodeInvalidInput`、`Suzume instance has been released`。`errors.Is(err, suzume.ErrClosed)` が true になる | 1 つの状況に 1 つのメッセージとコードを使うため |
+| 範囲外の `MinLength` と `MaxTags` は丸められる | `invalid min_length: -1 (expected an integer from 0 to 4294967295)`（`max_tags` も同様）。不正なモードや品詞マスクも同じ形で失敗する | npm や Python と同じ検証とテキストにするため |
+| `TagOptions.UseLemma`、`Options.SkipUserDictionary`、`Options.ScorerOptionsJSON` | `UseBaseForm`、`SkipBundledUserDictionary`、`ScorerOptions` | ほかのバインディングと同じ名前にするため |
+| `TagOptions.POSFilter` は `uint8` | `TagPOS` になる。`POS*` 定数の値は変わらず、`POSNoun` は代名詞も通す | マスクに名前の付いた型を使うため |
+
+追加：`ErrorCodeUnknown`（255）と `ErrClosed`。`AnalysisMode` は `uint8` になり、定数の値は変わりません。

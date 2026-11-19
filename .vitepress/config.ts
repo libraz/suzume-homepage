@@ -74,6 +74,7 @@ const docsNav = [
       { slug: 'getting-started', en: 'Getting Started', ja: 'はじめに' },
       { slug: 'installation', en: 'Installation', ja: 'インストール' },
       { slug: 'user-dictionary', en: 'User Dictionary', ja: 'ユーザー辞書' },
+      { slug: 'migrating-to-0.10', en: 'Migrating to 0.10', ja: '0.10 への移行' },
     ],
   },
   {
