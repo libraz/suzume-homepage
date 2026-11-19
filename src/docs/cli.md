@@ -23,7 +23,7 @@ Commands:
   dict        Dictionary management
   test        Verification and testing
   version     Show version information
-  help        Show help
+  help        Show this help
 ```
 
 ## analyze

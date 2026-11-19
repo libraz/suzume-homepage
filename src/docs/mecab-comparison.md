@@ -20,12 +20,7 @@ The source of truth for intentional differences is the [Python MeCab normalizati
 
 ## Comparison Baseline
 
-Every MeCab boundary and displayed feature in this comparison guide was recorded from
-**MeCab 0.996 with mecab-ipadic 2.7.0-20070801** (the UTF-8 IPA dictionary).
-The labels abbreviate MeCab's comma-separated feature fields for readability;
-the comparison does not rewrite its token boundaries. It invokes `mecab` with
-the default configuration and no user dictionary. You can inspect the active
-setup with:
+Every MeCab boundary and displayed feature in this comparison guide was recorded from **MeCab 0.996 with mecab-ipadic 2.7.0-20070801** (the UTF-8 IPA dictionary). The labels abbreviate MeCab's comma-separated feature fields for readability; the comparison does not rewrite its token boundaries. It invokes `mecab` with the default configuration and no user dictionary. You can inspect the active setup with:
 
 ```bash
 mecab --version

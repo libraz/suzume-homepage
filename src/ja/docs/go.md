@@ -269,7 +269,7 @@ if err := s.LoadBinaryDictionary(data); err != nil {
 
 ```go
 for _, w := range s.DictionaryWarnings() {
-	fmt.Println("警告:", w)
+	fmt.Println("warning:", w)
 }
 ```
 
@@ -280,7 +280,7 @@ installed, err := s.LoadUserDictionaryCount([]byte("点検する\tVERB\tSURU\n")
 if err != nil {
 	log.Fatal(err)
 }
-fmt.Println("登録数:", installed)
+fmt.Println("installed:", installed)
 ```
 
 `ClearUserDictionaries()` は呼び出し側が読み込んだ辞書を削除し、同梱ユーザー辞書を残します。クローズ済みのインスタンスではエラーを返します。`HasCoreDictionary()` は同梱コア辞書が読み込まれているかを返します。`Close()` の後、`SkipCoreDictionary` を指定した場合、または辞書が見つからない場合は `false` です。コア辞書がない場合は `DictionaryWarnings()` で通知されますが、解析器は動作します。

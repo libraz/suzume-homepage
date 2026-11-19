@@ -18,12 +18,12 @@ Python ホイールは、解析に絞った別の `suzume` コマンドをイン
 ```
 suzume-cli [command] [options] [arguments]
 
-コマンド:
-  analyze     トークン化（既定）
-  dict        辞書管理
-  test        検証・テスト
-  version     バージョン情報の表示
-  help        ヘルプの表示
+Commands:
+  analyze     Tokenize text (default)
+  dict        Dictionary management
+  test        Verification and testing
+  version     Show version information
+  help        Show this help
 ```
 
 ## analyze

@@ -63,7 +63,7 @@ An alphabetic term followed by a katakana term is one compound noun.
 
 ### Deverbal Compound Nouns
 
-A verb continuative plus 会, and the destination suffix 行き, form single event/route nouns.
+A verb [continuative form](/docs/glossary#renyokei) plus 会, and the destination suffix 行き, form single event/route nouns.
 
 <TokenDiff input="飲み会" mecab="飲み / 会" suzume="飲み会(NOUN)" />
 

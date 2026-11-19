@@ -221,7 +221,7 @@ try:
     Suzume(scorer_options="{")
 except SuzumeError as error:
     if error.code is ErrorCode.PARSE:
-        print("スコアラー設定が不正です")
+        print("invalid scorer configuration")
 ```
 
 | `ErrorCode` | 値 |
