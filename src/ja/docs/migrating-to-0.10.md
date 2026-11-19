@@ -28,6 +28,7 @@ Suzume 0.10 では、すべてのバインディングの公開インターフ�
 | `lastError`、`lastErrorCode` | 削除。投げられた `SuzumeError` の `error.message` と `error.code` を読む | エラーは例外で届くので、直前のエラー状態を持たないため |
 | `TagOptions.pos` | 削除。`posFilter` を使う | フィルターの名前を 1 つにするため |
 | `posFilter: ['noun', 'adjective']` | `posFilter: ['NOUN', 'ADJ']`、または単独の名前 `posFilter: 'NOUN'` | `Morpheme.pos` と同じラベルを使うため |
+| 型 `TagPosFilterName`（`'noun' \| 'verb' \| 'adjective' \| 'adverb' \| 'particle' \| 'auxiliary'`） | 削除。`TagPosLabel`（`'NOUN' \| 'VERB' \| 'ADJ' \| 'ADV' \| 'PARTICLE' \| 'AUX'`）を使う | フィルターが受け付ける名前を型で示すため |
 | `useLemma` | `useBaseForm` | 原形を指す用語を 1 つにするため |
 | `skipUserDictionary` | `skipBundledUserDictionary` | 読み飛ばすのは同梱の `user.dic` だけで、読み込んだ辞書は有効なままだから |
 | ネイティブ側の失敗で `Suzume analyze failed: <native text>` を投げる | メッセージはネイティブの文のまま。呼び出し名は `SuzumeError.operation`（`create`、`analyze`、`generate_tags`、`load_user_dictionary` など）で分かる | 文面をバインディング間で揃え、分岐は `code` と `operation` で行うため |
@@ -38,7 +39,7 @@ Suzume 0.10 では、すべてのバインディングの公開インターフ�
 | `ErrorCode` が TypeScript の `enum` で、`ErrorCode[1]` で名前を引ける | `ErrorCode` は const オブジェクト。逆引きはできない。`ErrorCode.Unknown = 255` を追加 | `ErrorCode.InvalidUtf8` はそのまま使える。255 はバインディングが知らないネイティブコードを表す |
 | 結果の型が変更可能 | `readonly` フィールド、`readonly Morpheme[]`、`readonly Tag[]`（型レベルのみ） | 結果は値として扱うため。結果を書き換えるコードは型検査で失敗する |
 
-追加：`RuntimeOptions { wasmPath?, freshWasmModule? }` が名前付きの型になります（`create(options?: SuzumeOptions & RuntimeOptions)`、`version(options?: RuntimeOptions)`）。`AnalysisMode` が export され、`Morpheme.pos` と `Tag.pos` は `PosLabel` ユニオン型になります。
+追加：`RuntimeOptions { wasmPath?, freshWasmModule? }` が名前付きの型になります（`create(options?: SuzumeOptions & RuntimeOptions)`、`version(options?: RuntimeOptions)`）。`AnalysisMode`、`PosLabel`、`TagPosLabel`、`SuzumeOperation` が export され、`Morpheme.pos` と `Tag.pos` の型は `PosLabel` になります。
 
 ## Python
 

@@ -28,6 +28,7 @@ Suzume 0.10 changes the public interface of every binding at once, and none of t
 | `lastError`, `lastErrorCode` | Removed; read `error.message` and `error.code` from the thrown `SuzumeError` | Errors are thrown, so there is no last-error state |
 | `TagOptions.pos` | Removed; use `posFilter` | One name for the filter |
 | `posFilter: ['noun', 'adjective']` | `posFilter: ['NOUN', 'ADJ']`, or a single name: `posFilter: 'NOUN'` | Same labels as `Morpheme.pos` |
+| Type `TagPosFilterName` (`'noun' \| 'verb' \| 'adjective' \| 'adverb' \| 'particle' \| 'auxiliary'`) | Removed; use `TagPosLabel` (`'NOUN' \| 'VERB' \| 'ADJ' \| 'ADV' \| 'PARTICLE' \| 'AUX'`) | The type lists the names the filter accepts |
 | `useLemma` | `useBaseForm` | One term for the base form |
 | `skipUserDictionary` | `skipBundledUserDictionary` | The option skips only the bundled `user.dic`; loaded dictionaries still apply |
 | Native failures throw `Suzume analyze failed: <native text>` | The message is the native text unchanged; `SuzumeError.operation` names the call (`create`, `analyze`, `generate_tags`, `load_user_dictionary`, …) | Text stays identical across bindings; branch on `code` and `operation` |
@@ -38,7 +39,7 @@ Suzume 0.10 changes the public interface of every binding at once, and none of t
 | `ErrorCode` is a TypeScript `enum`; `ErrorCode[1]` returns a name | `ErrorCode` is a const object; reverse lookup is gone; `ErrorCode.Unknown = 255` is added | `ErrorCode.InvalidUtf8` keeps working; 255 marks a native code the binding does not know |
 | Result types are mutable | `readonly` fields, `readonly Morpheme[]`, `readonly Tag[]` (type level only) | Results are values; code that mutates them no longer type-checks |
 
-New: `RuntimeOptions { wasmPath?, freshWasmModule? }` is a named type (`create(options?: SuzumeOptions & RuntimeOptions)`, `version(options?: RuntimeOptions)`), `AnalysisMode` is exported, and `Morpheme.pos` and `Tag.pos` are typed as the `PosLabel` union.
+New: `RuntimeOptions { wasmPath?, freshWasmModule? }` is a named type (`create(options?: SuzumeOptions & RuntimeOptions)`, `version(options?: RuntimeOptions)`), `AnalysisMode`, `PosLabel`, `TagPosLabel` and `SuzumeOperation` are exported, and `Morpheme.pos` and `Tag.pos` are typed as `PosLabel`.
 
 ## Python
 
