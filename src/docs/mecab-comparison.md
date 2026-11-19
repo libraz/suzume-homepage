@@ -16,7 +16,7 @@ The source of truth for intentional differences is the [Python MeCab normalizati
 | Compounds, numbers and units, place names, suffix boundaries | [Compounds, Quantities, and Names](/docs/mecab-compounds) |
 | Compound verbs and auxiliaries, particles, negatives, classical endings | [Verbs and Grammar](/docs/mecab-grammar) |
 | Colloquial spelling, prolonged sounds, identifiers, URLs, symbols | [Text and Notation](/docs/mecab-text) |
-| POS labels, lemmas, and extended POS on the same tokens | [POS Classification](/docs/pos-differences) |
+| POS labels, base forms, and extended POS on the same tokens | [POS Classification](/docs/pos-differences) |
 
 ## Comparison Baseline
 

@@ -24,7 +24,7 @@ description: "品詞、原形、活用形、連用形、コピュラ、形式名
 
 ## 原形 {#lemma}
 
-トークンの辞書形です。JavaScript では `baseForm`、Python では `base_form`、Go では `BaseForm` として取得します。`食べた` のトークン `食べ` の原形は `食べる` です。原形を使うと、活用したすべての形を 1 つのキーで照合できます。[正規化](#normalization)とは別の処理で、違いは[正規化と原形補正の違い](/ja/docs/analysis-modes#normalization-vs-lemma)で説明しています。
+トークンの辞書形です。JavaScript では `baseForm`、Python では `base_form`、Go では `BaseForm` として取得します。CLI の JSON キーとユーザー辞書の列名は `base_form` です。言語学でいう lemma にあたります。`食べた` のトークン `食べ` の原形は `食べる` です。原形を使うと、活用したすべての形を 1 つのキーで照合できます。[正規化](#normalization)とは別の処理で、違いは[正規化と原形補正の違い](/ja/docs/analysis-modes#normalization-vs-lemma)で説明しています。
 
 ## 表層形 {#surface}
 

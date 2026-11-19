@@ -9,7 +9,7 @@ import {
   tagSampleTexts,
   typewriterSampleTexts,
 } from '../src/data/demoSamples.js'
-import { Suzume } from '../src/wasm/index.js'
+import { Suzume, version } from '../src/wasm/index.js'
 import wasmMeta from '../src/wasm/meta.json'
 
 interface TokenDiffClaim {
@@ -37,7 +37,7 @@ function comparisonPageNames() {
 }
 
 function expectedToken(specification: string) {
-  const annotated = specification.match(/^(.*)\(([A-Z]+)(?:, lemma: (.*))?\)$/)
+  const annotated = specification.match(/^(.*)\(([A-Z]+)(?:, base_form: (.*))?\)$/)
   return annotated
     ? { surface: annotated[1], pos: annotated[2], baseForm: annotated[3] }
     : { surface: specification, pos: undefined, baseForm: undefined }
@@ -92,8 +92,8 @@ describe('documented JavaScript samples', () => {
     }
   })
 
-  it('returns morphemes as a direct array with stable extended POS codes', () => {
-    expect(suzume.version).toBe(wasmMeta.version)
+  it('returns morphemes as a direct array with stable extended POS codes', async () => {
+    expect(await version()).toBe(wasmMeta.version)
 
     const result = suzume.analyze('食べている')
 
@@ -140,7 +140,7 @@ describe('documented JavaScript samples', () => {
           expect(actual[index]?.pos, `${claim.input}: POS ${index}`).toBe(token.pos)
         }
         if (token.baseForm) {
-          expect(actual[index]?.baseForm, `${claim.input}: lemma ${index}`).toBe(token.baseForm)
+          expect(actual[index]?.baseForm, `${claim.input}: base form ${index}`).toBe(token.baseForm)
         }
       })
     }
@@ -292,7 +292,7 @@ describe('documented JavaScript samples', () => {
 
   it('matches the documented tag option examples', () => {
     expect(suzume.generateTags('美しい花が静かに咲いている', {
-      posFilter: ['noun'],
+      posFilter: ['NOUN'],
       minLength: 1,
     })).toEqual([{ tag: '花', pos: 'NOUN' }])
 
@@ -317,12 +317,12 @@ describe('documented JavaScript samples', () => {
 
   it('loads valid runtime dictionary rows and reports skipped rows', () => {
     const startupWarnings = suzume.dictionaryWarnings
-    expect(suzume.loadUserDictionary('ChatGPT,NOUN\nbroken-line')).toBe(true)
+    expect(suzume.loadUserDictionary('ChatGPT\tNOUN\nbroken-line')).toBeGreaterThan(0)
     expect(suzume.analyze('ChatGPT')[0].isUserDict).toBe(true)
     expect(suzume.dictionaryWarnings.slice(0, startupWarnings.length)).toEqual(startupWarnings)
-    expect(suzume.dictionaryWarnings.at(-1)).toContain('line 2')
+    expect(suzume.dictionaryWarnings.at(-1)).toContain('Skipped dictionary record at line 2')
 
-    expect(suzume.loadUserDictionary('React\tNOUN\nNext.js\tNOUN\nTailwind\tNOUN')).toBe(true)
+    expect(suzume.loadUserDictionary('React\tNOUN\nNext.js\tNOUN\nTailwind\tNOUN')).toBeGreaterThan(0)
     expect(suzume.generateTags('Next.jsでReactアプリを作成')).toEqual([
       { tag: 'Next.js', pos: 'NOUN' },
       { tag: 'React', pos: 'NOUN' },

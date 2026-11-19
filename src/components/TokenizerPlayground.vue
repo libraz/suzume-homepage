@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { modeSampleText, playgroundSampleTexts } from '@/data/demoSamples'
-import { Suzume, type Morpheme, type SuzumeOptions, type Tag } from '@/wasm/index.js'
+import { Suzume, type Morpheme, type SuzumeOptions, type Tag, version as suzumeVersion } from '@/wasm/index.js'
 import TokenChip from './TokenChip.vue'
 import TokenOriginLegend from './TokenOriginLegend.vue'
 
@@ -139,7 +139,7 @@ onMounted(async () => {
     const startedAt = performance.now()
     suzume = await Suzume.create({ wasmPath, mode: mode.value, mergeCompounds: mergeCompounds.value })
     initMs.value = performance.now() - startedAt
-    version.value = suzume.version
+    version.value = await suzumeVersion({ wasmPath })
     loading.value = false
     analyze()
   } catch {

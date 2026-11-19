@@ -31,7 +31,7 @@ description: "複合動詞、助動詞、助詞、口語や古典の表現につ
 
 希望を外から観察して述べる助動詞「たがる」は、活用形を含めて単一の助動詞トークンとして扱います。
 
-<TokenDiff input="食べたがる" mecab="食べ / た / がる" suzume="食べ(VERB) / たがる(AUX, lemma: たがる)" />
+<TokenDiff input="食べたがる" mecab="食べ / た / がる" suzume="食べ(VERB) / たがる(AUX, base_form: たがる)" />
 
 <Why>
 
@@ -52,11 +52,11 @@ description: "複合動詞、助動詞、助詞、口語や古典の表現につ
 
 MeCab 自身の扱いも辞書によって揺れがあり、結合される組み合わせ（飲み過ぎ）と、非自立サブカテゴリで分割される組み合わせがあります。
 
-<TokenDiff input="飲み過ぎた" mecab="飲み(動詞) / 過ぎ(動詞・非自立) / た(助動詞)" suzume="飲み(VERB) / 過ぎ(VERB, lemma: 過ぎる) / た(AUX)" />
+<TokenDiff input="飲み過ぎた" mecab="飲み(動詞) / 過ぎ(動詞・非自立) / た(助動詞)" suzume="飲み(VERB) / 過ぎ(VERB, base_form: 過ぎる) / た(AUX)" />
 
-<TokenDiff input="わかりかねる" mecab="わかり(動詞) / かねる(動詞・非自立)" suzume="わかり(VERB, lemma: わかる) / かねる(AUX)" />
+<TokenDiff input="わかりかねる" mecab="わかり(動詞) / かねる(動詞・非自立)" suzume="わかり(VERB, base_form: わかる) / かねる(AUX)" />
 
-<TokenDiff input="言いそびれた" mecab="言いそびれ(動詞) / た(助動詞)" suzume="言い(VERB, lemma: 言う) / そびれ(AUX, lemma: そびれる) / た(AUX)" />
+<TokenDiff input="言いそびれた" mecab="言いそびれ(動詞) / た(助動詞)" suzume="言い(VERB, base_form: 言う) / そびれ(AUX, base_form: そびれる) / た(AUX)" />
 
 <TokenDiff input="食べ尽くす" mecab="食べ(動詞) / 尽くす(動詞・非自立)" suzume="食べ(VERB) / 尽くす(AUX)" />
 
@@ -70,13 +70,13 @@ MeCab 自身の扱いも辞書によって揺れがあり、結合される組�
 
 卑罵の補助動詞「やがる」は、動詞の連用形の後で一語として保持します。この形を IPA 辞書は「やる」と「がる」の一部に分けますが、Suzume は原形を「やがる」、拡張品詞を `AUX_卑罵` とします。
 
-<TokenDiff input="食べやがった" mecab="食べ(動詞) / や(動詞・非自立, lemma: やる) / がっ(動詞・接尾, lemma: がる) / た(助動詞)" suzume="食べ(VERB, lemma: 食べる) / やがっ(AUX, lemma: やがる) / た(AUX)" />
+<TokenDiff input="食べやがった" mecab="食べ(動詞) / や(動詞・非自立, base_form: やる) / がっ(動詞・接尾, base_form: がる) / た(助動詞)" suzume="食べ(VERB, base_form: 食べる) / やがっ(AUX, base_form: やがる) / た(AUX)" />
 
 ### 否定の「ずに」
 
 否定の助動詞「ず」と後続する助詞「に」は、文法上の境界を保って別々のトークンになります。
 
-<TokenDiff input="食べずに" mecab="食べ / ず / に" suzume="食べ(VERB) / ず(AUX, lemma: ぬ) / に(PARTICLE)" />
+<TokenDiff input="食べずに" mecab="食べ / ず / に" suzume="食べ(VERB) / ず(AUX, base_form: ぬ) / に(PARTICLE)" />
 
 <Why>
 
@@ -90,9 +90,9 @@ MeCab 自身の扱いも辞書によって揺れがあり、結合される組�
 
 <TokenDiff input="揺るぎない" mecab="揺るぎない(形容詞)" suzume="揺るぎ(NOUN) / ない(ADJ)" />
 
-<TokenDiff input="やりきれない" mecab="やりきれない(形容詞)" suzume="やりきれ(VERB, lemma: やりきれる) / ない(AUX)" />
+<TokenDiff input="やりきれない" mecab="やりきれない(形容詞)" suzume="やりきれ(VERB, base_form: やりきれる) / ない(AUX)" />
 
-<TokenDiff input="やむを得ない" mecab="やむを得ない(形容詞)" suzume="やむ(VERB) / を(PARTICLE) / 得(VERB, lemma: 得る) / ない(AUX)" />
+<TokenDiff input="やむを得ない" mecab="やむを得ない(形容詞)" suzume="やむ(VERB) / を(PARTICLE) / 得(VERB, base_form: 得る) / ない(AUX)" />
 
 ### 文語・古風な語尾
 
@@ -108,7 +108,7 @@ MeCab 自身の扱いも辞書によって揺れがあり、結合される組�
 
 「美しかり」のような文語形容詞の連用形は活用形を一語として保持し、現代語の原形を返します。後続する過去の助動詞「けり」は分割します。
 
-<TokenDiff input="美しかりけり" mecab="美し(形容詞, lemma: 美しい) / かり(動詞, lemma: かりる) / けり(助動詞)" suzume="美しかり(ADJ, lemma: 美しい) / けり(AUX)" />
+<TokenDiff input="美しかりけり" mecab="美し(形容詞, base_form: 美しい) / かり(動詞, base_form: かりる) / けり(助動詞)" suzume="美しかり(ADJ, base_form: 美しい) / けり(AUX)" />
 
 ### 口語の助動詞形
 
@@ -116,10 +116,10 @@ MeCab 自身の扱いも辞書によって揺れがあり、結合される組�
 
 | 入力 | Suzume |
 |-------|--------|
-| 食べたろう | `食べ(VERB) / たろ(AUX, lemma: た) / う(AUX)` |
-| 食べてえ | `食べ(VERB) / てえ(AUX, lemma: たい)` |
-| いこう | `いこ(VERB, lemma: いく) / う(AUX)` |
-| ゆこう | `ゆこ(VERB, lemma: ゆく) / う(AUX)` |
+| 食べたろう | `食べ(VERB) / たろ(AUX, base_form: た) / う(AUX)` |
+| 食べてえ | `食べ(VERB) / てえ(AUX, base_form: たい)` |
+| いこう | `いこ(VERB, base_form: いく) / う(AUX)` |
+| ゆこう | `ゆこ(VERB, base_form: ゆく) / う(AUX)` |
 
 ### ら抜き言葉の可能形
 
@@ -157,7 +157,7 @@ MeCab は「見れる」など一部のら抜き言葉を独立した動詞と�
 
 生産的な構文は、綴り全体を固定した機能語とせず、内部の動詞・助詞境界を保ちます。
 
-<TokenDiff input="とすれば" mecab="とすれば(接続詞)" suzume="と(PARTICLE) / すれ(VERB, lemma: する) / ば(PARTICLE)" />
+<TokenDiff input="とすれば" mecab="とすれば(接続詞)" suzume="と(PARTICLE) / すれ(VERB, base_form: する) / ば(PARTICLE)" />
 
 「をもって」も同じ規則で「を / もっ / て」になります。生産的な動詞境界を含まない閉じた表現は、上の[「や否や」](#closed-compound-particles)のように全体を保ちます。
 
@@ -233,7 +233,7 @@ Suzume が一語に保つ例外には、お金、お前、おかず、おでん�
 
 名詞述語の後では、「じゃ」を[コピュラ](/ja/docs/glossary#copula)、「ない」を形容詞として扱います。コピュラの文脈を明示するため、比較には名詞側も含めます。
 
-<TokenDiff input="本じゃない" mecab="本(名詞) / じゃ(助詞) / ない(助動詞)" suzume="本(NOUN) / じゃ(AUX, lemma: だ) / ない(ADJ)" />
+<TokenDiff input="本じゃない" mecab="本(名詞) / じゃ(助詞) / ない(助動詞)" suzume="本(NOUN) / じゃ(AUX, base_form: だ) / ない(ADJ)" />
 
 <Why>
 
@@ -245,7 +245,7 @@ Suzume が一語に保つ例外には、お金、お前、おかず、おでん�
 
 MeCab は[五段動詞](/ja/docs/glossary#godan-ichidan)の未然形＋使役「さ」を 1 トークンに結合する場合があります。Suzume はこの不整合を正規化します。
 
-<TokenDiff input="飲まされた" mecab="飲まさ(動詞) / れ(動詞・接尾) / た(助動詞)" suzume="飲ま(VERB, lemma: 飲む) / さ(AUX, lemma: す) / れ(AUX) / た(AUX)" />
+<TokenDiff input="飲まされた" mecab="飲まさ(動詞) / れ(動詞・接尾) / た(助動詞)" suzume="飲ま(VERB, base_form: 飲む) / さ(AUX, base_form: す) / れ(AUX) / た(AUX)" />
 
 <Why>
 

@@ -37,7 +37,7 @@ Suzume also assigns `PRON` to the colloquial pronouns どいつ, こいつ, そ�
 
 <TokenDiff input="こいつは" mecab="こいつ(名詞) / は(助詞)" suzume="こいつ(PRON) / は(PARTICLE)" />
 
-Colloquial `あんた`, `おめえ`, and `てめえ`, and literary `いずこ`, are also `PRON`. The [lemma](/docs/glossary#lemma) of `おめえ` is `おまえ`.
+Colloquial `あんた`, `おめえ`, and `てめえ`, and literary `いずこ`, are also `PRON`. The [base form](/docs/glossary#lemma) of `おめえ` is `おまえ`.
 
 ### Greeting Interjections
 
@@ -60,15 +60,15 @@ Some stems remain `NOUN` in isolation: マジ, 乙, 公式, 積極, 傍若無人
 
 ### Suffix Recognition
 
-Some productive derivational suffixes receive the dedicated `SUFFIX` tag, and the stem keeps its own class and lemma. Others form a single nominal or adjectival search unit.
+Some productive derivational suffixes receive the dedicated `SUFFIX` tag, and the stem keeps its own class and base form. Others form a single nominal or adjectival search unit.
 
 **Nominalizer さ** turns an adjective into a noun; Suzume keeps the adjective stem visible:
 
-<TokenDiff input="暖かさ" mecab="暖か(形容詞・自立, lemma: 暖かい) / さ(名詞・接尾)" suzume="暖か(ADJ, lemma: 暖かい) / さ(SUFFIX)" />
+<TokenDiff input="暖かさ" mecab="暖か(形容詞・自立, base_form: 暖かい) / さ(名詞・接尾)" suzume="暖か(ADJ, base_form: 暖かい) / さ(SUFFIX)" />
 
 The same nominalizer follows the stem of らしい. In 本らしさ, Suzume assigns らし the auxiliary subtype `AUX_推定語幹` and treats さ as a suffix; the IPA dictionary labels this さ as a sentence-final particle.
 
-<TokenDiff input="本らしさ" mecab="本(名詞) / らし(助動詞, lemma: らしい) / さ(助詞・終助詞)" suzume="本(NOUN) / らし(AUX, lemma: らしい) / さ(SUFFIX)" />
+<TokenDiff input="本らしさ" mecab="本(名詞) / らし(助動詞, base_form: らしい) / さ(助詞・終助詞)" suzume="本(NOUN) / らし(AUX, base_form: らしい) / さ(SUFFIX)" />
 
 **Trace suffix っけ** is distinct from the sentence-final particle with the same spelling. After a nominal host in 飾りっけ, Suzume uses `SUFFIX_気配`:
 
@@ -78,7 +78,7 @@ The property nominalizer み stays with its adjective stem as one noun: `眠み(
 
 **X的 + な** is treated as one na-adjective:
 
-<TokenDiff input="積極的な性格" mecab="積極(名詞) / 的(名詞・接尾) / な(助動詞) / 性格(名詞)" suzume="積極的(ADJ) / な(AUX, lemma: だ) / 性格(NOUN)" />
+<TokenDiff input="積極的な性格" mecab="積極(名詞) / 的(名詞・接尾) / な(助動詞) / 性格(名詞)" suzume="積極的(ADJ) / な(AUX, base_form: だ) / 性格(NOUN)" />
 
 For suffixes that change token boundaries, such as 中, 抜き, and 建て, see [Compounds, Quantities, and Names](/docs/mecab-compounds#quantity-and-state-suffixes).
 
@@ -86,9 +86,9 @@ For suffixes that change token boundaries, such as 中, 抜き, and 建て, see 
 
 A verb continuative used as a noun keeps `NOUN`, even where a MeCab dictionary labels it a verb form:
 
-<TokenDiff input="推しが尊い" mecab="推し(動詞・連用形, lemma: 推す) / が(助詞) / 尊い(形容詞)" suzume="推し(NOUN) / が(PARTICLE) / 尊い(ADJ)" />
+<TokenDiff input="推しが尊い" mecab="推し(動詞・連用形, base_form: 推す) / が(助詞) / 尊い(形容詞)" suzume="推し(NOUN) / が(PARTICLE) / 尊い(ADJ)" />
 
-<TokenDiff input="終わりが近い" mecab="終わり(動詞・連用形, lemma: 終わる) / が(助詞) / 近い(形容詞)" suzume="終わり(NOUN) / が(PARTICLE) / 近い(ADJ)" />
+<TokenDiff input="終わりが近い" mecab="終わり(動詞・連用形, base_form: 終わる) / が(助詞) / 近い(形容詞)" suzume="終わり(NOUN) / が(PARTICLE) / 近い(ADJ)" />
 
 Other deverbal forms are context-dependent; see 違い and 推し in the [per-word table](#per-word-pos-differences) below.
 
@@ -102,7 +102,7 @@ Mimetics ending in っと are also kept whole as adverbs:
 
 <TokenDiff input="ぴかぴかっと光る" mecab="ぴかぴか(副詞) / っと(助詞) / 光る(動詞)" suzume="ぴかぴかっと(ADV) / 光る(VERB)" />
 
-<TokenDiff input="ぷるんっとした" mecab="ぷるんっとした(名詞)" suzume="ぷるんっと(ADV) / し(VERB, lemma: する) / た(AUX)" />
+<TokenDiff input="ぷるんっとした" mecab="ぷるんっとした(名詞)" suzume="ぷるんっと(ADV) / し(VERB, base_form: する) / た(AUX)" />
 
 Hiragana repetitions also stay whole as `ADV`, including voiced repetitions such as `はるばる` and `ほのぼの`. Kanji-led repetitions such as `恐る恐る` and `泣き泣き` receive the same tag. A following adverbial と remains separate: `しっとりと` gives `しっとり(ADV) / と(PARTICLE)`.
 
@@ -134,17 +134,17 @@ After the connective て/で, subsidiary verbs lose their independent meaning an
 
 <TokenDiff input="食べてしまう" mecab="食べ(動詞) / て(助詞) / しまう(動詞・非自立)" suzume="食べ(VERB) / て(PARTICLE) / しまう(AUX)" />
 
-<TokenDiff input="食べちゃった" mecab="食べ(動詞) / ちゃっ(動詞・非自立) / た(助動詞)" suzume="食べ(VERB) / ちゃっ(AUX, lemma: ちゃう) / た(AUX)" />
+<TokenDiff input="食べちゃった" mecab="食べ(動詞) / ちゃっ(動詞・非自立) / た(助動詞)" suzume="食べ(VERB) / ちゃっ(AUX, base_form: ちゃう) / た(AUX)" />
 
-**Contracted progressive てる/でる** — each contraction keeps its surface form as the auxiliary lemma:
+**Contracted progressive てる/でる** — each contraction keeps its surface form as the auxiliary base form:
 
-<TokenDiff input="読んでる" mecab="読ん(動詞) / でる(動詞・非自立)" suzume="読ん(VERB, lemma: 読む) / でる(AUX, lemma: でる)" />
+<TokenDiff input="読んでる" mecab="読ん(動詞) / でる(動詞・非自立)" suzume="読ん(VERB, base_form: 読む) / でる(AUX, base_form: でる)" />
 
-For てる, `食べてる` yields `食べ(VERB, lemma: 食べる) / てる(AUX, lemma: てる)`.
+For てる, `食べてる` yields `食べ(VERB, base_form: 食べる) / てる(AUX, base_form: てる)`.
 
 **Humble いただける** in polite requests stays `VERB`; the following polite or negative forms are auxiliaries:
 
-<TokenDiff input="ご確認いただけます" mecab="ご(接頭詞) / 確認(名詞) / いただけ(動詞・自立) / ます(助動詞)" suzume="ご(PREFIX) / 確認(NOUN) / いただけ(VERB, lemma: いただける) / ます(AUX)" />
+<TokenDiff input="ご確認いただけます" mecab="ご(接頭詞) / 確認(名詞) / いただけ(動詞・自立) / ます(助動詞)" suzume="ご(PREFIX) / 確認(NOUN) / いただけ(VERB, base_form: いただける) / ます(AUX)" />
 
 **Resultative てある is the exception** — ある keeps its existential meaning and remains `VERB`:
 
@@ -154,31 +154,31 @@ For てる, `食べてる` yields `食べ(VERB, lemma: 食べる) / てる(AUX, 
 
 A hiragana verb stem before に plus a motion verb remains `VERB` in a purpose expression. In literary "verb stem + ゆく/いく" expressions, the second element is treated as a verb.
 
-<TokenDiff input="およぎに行く" mecab="およぎ(動詞) / に(助詞) / 行く(動詞)" suzume="およぎ(VERB, lemma: およぐ) / に(PARTICLE) / 行く(VERB)" />
+<TokenDiff input="およぎに行く" mecab="およぎ(動詞) / に(助詞) / 行く(動詞)" suzume="およぎ(VERB, base_form: およぐ) / に(PARTICLE) / 行く(VERB)" />
 
 <TokenDiff input="散りゆく" mecab="散り(動詞) / ゆく(動詞・非自立)" suzume="散り(VERB) / ゆく(VERB)" />
 
 ### Restoring Hiragana Verb Inflections
 
-When MeCab analyzes a short pure-hiragana [nasal sound change](/docs/glossary#onbin) as a noun, Suzume restores the verb and its lemma from the following だ/で and the inflection pattern. A [Godan](/docs/glossary#godan-ichidan)-wa verb whose final う was split as an auxiliary is also restored to one token.
+When MeCab analyzes a short pure-hiragana [nasal sound change](/docs/glossary#onbin) as a noun, Suzume restores the verb and its base form from the following だ/で and the inflection pattern. A [Godan](/docs/glossary#godan-ichidan)-wa verb whose final う was split as an auxiliary is also restored to one token.
 
-<TokenDiff input="かんで" mecab="かん(名詞) / で(助詞)" suzume="かん(VERB, lemma: かむ) / で" />
+<TokenDiff input="かんで" mecab="かん(名詞) / で(助詞)" suzume="かん(VERB, base_form: かむ) / で" />
 
-<TokenDiff input="つかう" mecab="つか(動詞・未然形, lemma: つく) / う(助動詞)" suzume="つかう(VERB)" />
+<TokenDiff input="つかう" mecab="つか(動詞・未然形, base_form: つく) / う(助動詞)" suzume="つかう(VERB)" />
 
 ### Verb Stems in Honorific Requests
 
 In "お/ご + verb stem + くださる/いたす/いただく" constructions, a stem that is homographic with a noun is restored to a verb from the grammatical structure.
 
-<TokenDiff input="お立ちください" mecab="お立ち(名詞) / ください(動詞)" suzume="お(PREFIX) / 立ち(VERB, lemma: 立つ) / ください(VERB)" />
+<TokenDiff input="お立ちください" mecab="お立ち(名詞) / ください(動詞)" suzume="お(PREFIX) / 立ち(VERB, base_form: 立つ) / ください(VERB)" />
 
 ### で+ある Copula Handling
 
 Suzume applies context-aware classification for the copula である pattern:
 
-<TokenDiff input="重要である" mecab="重要(名詞・形容動詞語幹) / で(助動詞) / ある(助動詞)" suzume="重要(ADJ) / で(AUX, lemma: だ) / ある(VERB)" />
+<TokenDiff input="重要である" mecab="重要(名詞・形容動詞語幹) / で(助動詞) / ある(助動詞)" suzume="重要(ADJ) / で(AUX, base_form: だ) / ある(VERB)" />
 
-<TokenDiff input="問題であった" mecab="問題(名詞・ナイ形容詞語幹) / で(助動詞) / あっ(助動詞) / た(助動詞)" suzume="問題(NOUN) / で(AUX, lemma: だ) / あっ(VERB, lemma: ある) / た(AUX)" />
+<TokenDiff input="問題であった" mecab="問題(名詞・ナイ形容詞語幹) / で(助動詞) / あっ(助動詞) / た(助動詞)" suzume="問題(NOUN) / で(AUX, base_form: だ) / あっ(VERB, base_form: ある) / た(AUX)" />
 
 ### ない Context-Dependent Classification
 
@@ -198,19 +198,19 @@ The continuative `なく` follows the same distinction. It is `AUX` after a verb
 
 ### Contracted Hypotheticals
 
-Suzume recognizes colloquial contracted hypothetical forms as one inflected predicate while preserving the lemma:
+Suzume recognizes colloquial contracted hypothetical forms as one inflected predicate while preserving the base form:
 
-<TokenDiff input="行きゃ" mecab="行きゃ(動詞, lemma: 行く)" suzume="行きゃ(VERB, lemma: 行く)" />
+<TokenDiff input="行きゃ" mecab="行きゃ(動詞, base_form: 行く)" suzume="行きゃ(VERB, base_form: 行く)" />
 
-<TokenDiff input="読めりゃ" mecab="読めりゃ(動詞, lemma: 読める)" suzume="読めりゃ(VERB, lemma: 読める)" />
+<TokenDiff input="読めりゃ" mecab="読めりゃ(動詞, base_form: 読める)" suzume="読めりゃ(VERB, base_form: 読める)" />
 
-<TokenDiff input="早けりゃ" mecab="早けりゃ(形容詞, lemma: 早い)" suzume="早けりゃ(ADJ, lemma: 早い)" />
+<TokenDiff input="早けりゃ" mecab="早けりゃ(形容詞, base_form: 早い)" suzume="早けりゃ(ADJ, base_form: 早い)" />
 
 Verb forms report `VERB_仮定縮約` in [`extendedPos`](/docs/glossary#extended-pos); adjective forms keep their adjective inflection category.
 
 ### Colloquial Verb Contractions
 
-In `食べらんない`, the contracted potential auxiliary keeps its own boundary: `食べ(VERB) / らん(AUX, lemma: られる) / ない(AUX)`. Before prohibitive な, a verb ending contracted from る to ん stays part of the verb: `ふざけんなよ` gives `ふざけん(VERB, lemma: ふざける) / な(PARTICLE) / よ(PARTICLE)`.
+In `食べらんない`, the contracted potential auxiliary keeps its own boundary: `食べ(VERB) / らん(AUX, base_form: られる) / ない(AUX)`. Before prohibitive な, a verb ending contracted from る to ん stays part of the verb: `ふざけんなよ` gives `ふざけん(VERB, base_form: ふざける) / な(PARTICLE) / よ(PARTICLE)`.
 
 ## Particles and function words
 
@@ -228,14 +228,14 @@ Colloquial copulas and particles that dictionary taxonomies handle unevenly are 
 
 | Example | Word | Suzume | Role |
 |---------|------|--------|------|
-| いいっすね | っす | `AUX` (lemma: です) | Casual copula |
+| いいっすね | っす | `AUX` (base_form: です) | Casual copula |
 | いいじゃん | じゃん | `PARTICLE` | Colloquial sentence-final particle |
 | 夢みたい | みたい | `AUX` | Similative auxiliary |
 | 私なんか | なんか | `PARTICLE` | Deprecatory/exemplifying particle |
 | 英語はおろか | おろか | `PARTICLE` | "Let alone" particle |
-| そうや | や | `AUX` (lemma: だ) | Regional copula |
+| そうや | や | `AUX` (base_form: だ) | Regional copula |
 
-The casual copula follows the same boundaries as です: `マジっすか` gives `マジ(NOUN) / っす(AUX, lemma: です) / か(PARTICLE)`, and `そうっした` gives `そう(ADV) / っし(AUX, lemma: です) / た(AUX)`.
+The casual copula follows the same boundaries as です: `マジっすか` gives `マジ(NOUN) / っす(AUX, base_form: です) / か(PARTICLE)`, and `そうっした` gives `そう(ADV) / っし(AUX, base_form: です) / た(AUX)`.
 
 Suzume recognizes some regional predicate tails and particles in context. Examples include `あかん` and `へん` as `AUX`, `ねん` and `さかい` as `PARTICLE`, and the polite copula `どす` as `AUX`. These are grammatical labels, not a claim that every dialectal expression is covered.
 
@@ -263,11 +263,11 @@ Suzume applies context-aware POS classification for several ambiguous words:
 
 Without a preceding predicate, the fragment かどうか can be misread as a verb. Supply the complete clause when analyzing this construction.
 
-**よう:** the volitional う after a [未然形](/docs/glossary#mizenkei) is `AUX`. In ような, このような方法, and 夢のような話だ, よう is the [formal noun](/docs/glossary#formal-noun) `NOUN` and な is copular `AUX` with lemma だ:
+**よう:** the volitional う after a [未然形](/docs/glossary#mizenkei) is `AUX`. In ような, このような方法, and 夢のような話だ, よう is the [formal noun](/docs/glossary#formal-noun) `NOUN` and な is copular `AUX` with base form だ:
 
-<TokenDiff input="見よう" mecab="見よ(動詞) / う(助動詞)" suzume="見よ(VERB, lemma: 見る) / う(AUX)" />
+<TokenDiff input="見よう" mecab="見よ(動詞) / う(助動詞)" suzume="見よ(VERB, base_form: 見る) / う(AUX)" />
 
-<TokenDiff input="ような" mecab="よう(名詞・非自立) / な(助動詞)" suzume="よう(NOUN) / な(AUX, lemma: だ)" />
+<TokenDiff input="ような" mecab="よう(名詞・非自立) / な(助動詞)" suzume="よう(NOUN) / な(AUX, base_form: だ)" />
 
 **なら:** the standalone conditional stays a particle; before a negative (ならない, ならなかった), it parses as the verb なる.
 
@@ -278,7 +278,7 @@ The following words are classified differently between MeCab and Suzume:
 | Word | MeCab | Suzume | Reason |
 |------|-------|--------|--------|
 | なら | 接続詞 | PARTICLE / VERB (文脈依存) | Conditional particle when standalone; parsed as the verb なる before negatives |
-| 違い | 名詞・ナイ形容詞語幹 | VERB / NOUN (文脈依存) | Standalone is `VERB` (lemma: 違う); 違いない, 違いがある, and modified nominal uses are `NOUN` |
+| 違い | 名詞・ナイ形容詞語幹 | VERB / NOUN (文脈依存) | Standalone is `VERB` (base form: 違う); 違いない, 違いがある, and modified nominal uses are `NOUN` |
 | 推し | 動詞 | NOUN (名詞) | Modern noun usage |
 | 嫌い | 動詞 | ADJ (形容詞) | Na-adjective |
 | 大変 | 名詞・形容動詞語幹 | ADJ / ADV (文脈依存) | `ADJ` before な/だ/です; `ADV` in adverbial or isolated use |
@@ -302,7 +302,7 @@ The following words are classified differently between MeCab and Suzume:
 | 結局 | 名詞・副詞可能 | ADV / NOUN (文脈依存) | Sentence adverb; `NOUN` before の, as in 結局のところ |
 | しどろもどろ | 名詞・形容動詞語幹 | ADV (副詞) | Adverb usage |
 
-`寒し` is not a broad-POS difference: both analyzers label it as an adjective, and Suzume returns the lemma 寒い.
+`寒し` is not a broad-POS difference: both analyzers label it as an adjective, and Suzume returns the base form 寒い.
 
 ### POS Granularity
 

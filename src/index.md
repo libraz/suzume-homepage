@@ -33,7 +33,7 @@ hero:
 
 ## Scope
 
-Suzume is a tokenizer. It splits text on practical boundaries, keeps compounds and quantities together, and gives each token a POS and a lemma. It does not try to reproduce the segmentation of a dictionary-based analyzer, so code written against MeCab-style tokens needs its expectations restated. See [When to use which](/docs/how-it-works#when-to-use-which).
+Suzume is a tokenizer. It splits text on practical boundaries, keeps compounds and quantities together, and gives each token a POS and a base form. It does not try to reproduce the segmentation of a dictionary-based analyzer, so code written against MeCab-style tokens needs its expectations restated. See [When to use which](/docs/how-it-works#when-to-use-which).
 
 </div>
 <div>

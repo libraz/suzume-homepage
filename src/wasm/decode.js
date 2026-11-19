@@ -1,11 +1,14 @@
-import { MORPHEME_FLAG, posJapanese } from './abi_labels.js';
+import { MORPHEME_FLAG } from './abi_labels.js';
 import { C_LAYOUTS } from './abi_layout.js';
 const utf8Decoder = new TextDecoder('utf-8');
+function decodeUtf8(buffer, ptr, size) {
+    return utf8Decoder.decode(new Uint8Array(buffer, ptr, size));
+}
 /** Byte view over the module heap, derived from HEAPU32 (HEAPU8 may not be exported). */
 export function heapBytes(module) {
     return new Uint8Array(module.HEAPU32.buffer);
 }
-export function decodeAnalysisResult(module, resultPtr, conjugationTypeLabel, conjugationFormLabel, extendedPosLabel, posLabel) {
+export function decodeAnalysisResult(module, resultPtr, conjugationTypeLabel, conjugationFormLabel, extendedPosLabel, posLabel, posJapaneseLabel) {
     const heapU32 = module.HEAPU32;
     const heapU8 = heapBytes(module);
     const heapF32 = new Float32Array(heapU32.buffer);
@@ -15,7 +18,7 @@ export function decodeAnalysisResult(module, resultPtr, conjugationTypeLabel, co
     const count = heapU32[(resultPtr + resultLayout.count) >> 2];
     const normalizedTextPtr = heapU32[(resultPtr + resultLayout.normalizedText) >> 2];
     const normalizedTextSize = heapU32[(resultPtr + resultLayout.normalizedTextSize) >> 2];
-    const normalizedText = utf8Decoder.decode(new Uint8Array(heapU32.buffer, normalizedTextPtr, normalizedTextSize));
+    const normalizedText = decodeUtf8(heapU32.buffer, normalizedTextPtr, normalizedTextSize);
     const utf16Offsets = [0];
     let utf16Offset = 0;
     for (const codePoint of normalizedText) {
@@ -35,10 +38,10 @@ export function decodeAnalysisResult(module, resultPtr, conjugationTypeLabel, co
         const surfaceSize = heapU32[(morphPtr + morphemeLayout.surfaceSize) >> 2];
         const baseFormSize = heapU32[(morphPtr + morphemeLayout.baseFormSize) >> 2];
         morphemes.push({
-            surface: utf8Decoder.decode(new Uint8Array(heapU32.buffer, surfacePtr, surfaceSize)),
+            surface: decodeUtf8(heapU32.buffer, surfacePtr, surfaceSize),
             pos: posLabel(posCode),
-            baseForm: utf8Decoder.decode(new Uint8Array(heapU32.buffer, baseFormPtr, baseFormSize)),
-            posJa: posJapanese(posCode),
+            baseForm: decodeUtf8(heapU32.buffer, baseFormPtr, baseFormSize),
+            posJa: posJapaneseLabel(posCode),
             conjType: conjugates
                 ? conjugationTypeLabel(heapU8[morphPtr + morphemeLayout.conjugationType])
                 : null,

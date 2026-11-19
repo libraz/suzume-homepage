@@ -10,7 +10,7 @@ const props = defineProps<{
   input: string
   /** MeCab tokens: `surface(pos) / surface(pos) / ...`. POS is optional; MeCab POS is written in Japanese. */
   mecab: string
-  /** Suzume tokens: `surface(CODE) / surface(CODE, lemma: base) / ...`. POS is the uppercase API tag. */
+  /** Suzume tokens: `surface(CODE) / surface(CODE, base_form: base) / ...`. POS is the uppercase API tag. */
   suzume: string
   /** Optional caption shown under the rows (English). */
   note?: string
@@ -60,7 +60,7 @@ function parse(spec: string): Tok[] {
       const pos = parts[0]
       let base: string | undefined
       for (const p of parts.slice(1)) {
-        const lm = p.match(/(?:lemma|原形)\s*[:：]\s*(.+)/)
+        const lm = p.match(/(?:base_form|原形)\s*[:：]\s*(.+)/)
         if (lm) base = lm[1].trim()
       }
       return { surface, pos, base }

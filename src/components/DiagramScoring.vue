@@ -38,7 +38,7 @@ const m = computed(() =>
         terms: [
           { h: 'POS pair', d: '13 × 13 table of coarse classes' },
           { h: 'Extended-POS pair', d: 'fine classes, such as topic は and case が' },
-          { h: 'Lexical rules', d: 'adjustments keyed on specific surfaces or lemmas' },
+          { h: 'Lexical rules', d: 'adjustments keyed on specific surfaces or base forms' },
         ],
         excerpt: 'POS table excerpt',
         bonus: 'bonus',

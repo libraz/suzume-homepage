@@ -245,11 +245,11 @@ Suzume は複合語や数量を一つの検索単位にまとめる一方、生�
 | たて | 直後 |
 | っぱなし | 放置 |
 
-<TokenDiff input="忘れがち" mecab="忘れ(動詞) / がち(名詞・接尾)" suzume="忘れ(VERB, lemma: 忘れる) / がち(SUFFIX)" />
+<TokenDiff input="忘れがち" mecab="忘れ(動詞) / がち(名詞・接尾)" suzume="忘れ(VERB, base_form: 忘れる) / がち(SUFFIX)" />
 
-<TokenDiff input="できたて" mecab="でき(動詞) / た(助動詞) / て(助詞)" suzume="でき(VERB, lemma: できる) / たて(SUFFIX)" />
+<TokenDiff input="できたて" mecab="でき(動詞) / た(助動詞) / て(助詞)" suzume="でき(VERB, base_form: できる) / たて(SUFFIX)" />
 
-<TokenDiff input="開けっぱなし" mecab="開けっぱなし(名詞)" suzume="開け(VERB, lemma: 開ける) / っぱなし(SUFFIX)" />
+<TokenDiff input="開けっぱなし" mecab="開けっぱなし(名詞)" suzume="開け(VERB, base_form: 開ける) / っぱなし(SUFFIX)" />
 
 否定構文の「読みっこない」も同じ方針で、読み（`VERB`）/ っこ（`SUFFIX`）/ ない（`ADJ`）に分かれます。
 

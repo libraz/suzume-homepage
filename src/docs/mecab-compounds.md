@@ -237,7 +237,7 @@ Separating an honorific is more useful for ordinary names, while a short hiragan
 
 ### Verb Stem + Productive Suffix
 
-Productive suffixes after a verb stem keep their boundary and are tagged `SUFFIX`, so the verb stem stays searchable with its [lemma](/docs/glossary#lemma).
+Productive suffixes after a verb stem keep their boundary and are tagged `SUFFIX`, so the verb stem stays searchable with its [base form](/docs/glossary#lemma).
 
 | Suffix | Meaning |
 |--------|---------|
@@ -245,11 +245,11 @@ Productive suffixes after a verb stem keep their boundary and are tagged `SUFFIX
 | たて | freshness |
 | っぱなし | left as-is |
 
-<TokenDiff input="忘れがち" mecab="忘れ(動詞) / がち(名詞・接尾)" suzume="忘れ(VERB, lemma: 忘れる) / がち(SUFFIX)" />
+<TokenDiff input="忘れがち" mecab="忘れ(動詞) / がち(名詞・接尾)" suzume="忘れ(VERB, base_form: 忘れる) / がち(SUFFIX)" />
 
-<TokenDiff input="できたて" mecab="でき(動詞) / た(助動詞) / て(助詞)" suzume="でき(VERB, lemma: できる) / たて(SUFFIX)" />
+<TokenDiff input="できたて" mecab="でき(動詞) / た(助動詞) / て(助詞)" suzume="でき(VERB, base_form: できる) / たて(SUFFIX)" />
 
-<TokenDiff input="開けっぱなし" mecab="開けっぱなし(名詞)" suzume="開け(VERB, lemma: 開ける) / っぱなし(SUFFIX)" />
+<TokenDiff input="開けっぱなし" mecab="開けっぱなし(名詞)" suzume="開け(VERB, base_form: 開ける) / っぱなし(SUFFIX)" />
 
 The negative construction 読みっこない follows the same principle:
 読み (`VERB`) / っこ (`SUFFIX`) / ない (`ADJ`).

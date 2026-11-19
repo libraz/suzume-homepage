@@ -77,7 +77,7 @@ Suzume computes connection scores dynamically using compact rules:
 
 ## Consistency of Analysis
 
-Suzume decides boundaries and POS from shared rules for character types, conjugation and connections, so the same construction gets the same analysis wherever it appears: `じゃ` is an `AUX` with the lemma `だ` in `本じゃない`, `本じゃなかった` and `本じゃな` alike. This is a property of the rules, not a claim that Suzume's segmentation is the only correct one; see [Copula Negation](/docs/mecab-grammar#copula-negation), [Causative-Passive](/docs/mecab-grammar#causative-passive), and the known limits under [Constraints](/docs/mecab-comparison#constraints).
+Suzume decides boundaries and POS from shared rules for character types, conjugation and connections, so the same construction gets the same analysis wherever it appears: `じゃ` is an `AUX` with the base form `だ` in `本じゃない`, `本じゃなかった` and `本じゃな` alike. This is a property of the rules, not a claim that Suzume's segmentation is the only correct one; see [Copula Negation](/docs/mecab-grammar#copula-negation), [Causative-Passive](/docs/mecab-grammar#causative-passive), and the known limits under [Constraints](/docs/mecab-comparison#constraints).
 
 ## Technical Deep Dive
 

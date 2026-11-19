@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { userDictSampleSource, userDictSampleText } from '@/data/demoSamples'
-import { Suzume, type Morpheme } from '@/wasm/index.js'
+import { Suzume, SuzumeError, type Morpheme } from '@/wasm/index.js'
 import TokenChip from './TokenChip.vue'
 import TokenOriginLegend from './TokenOriginLegend.vue'
 
@@ -30,8 +30,16 @@ function run() {
   suzume.clearUserDictionaries()
   without.value = text ? suzume.analyze(text) : []
 
-  installed.value = source.value.trim() ? suzume.loadUserDictionaryCount(source.value) : 0
-  loadError.value = source.value.trim() && installed.value === 0 ? suzume.lastError : ''
+  installed.value = 0
+  loadError.value = ''
+  if (source.value.trim()) {
+    try {
+      installed.value = suzume.loadUserDictionary(source.value)
+    } catch (error) {
+      if (!(error instanceof SuzumeError)) throw error
+      loadError.value = error.message
+    }
+  }
   warnings.value = installed.value > 0 ? suzume.dictionaryWarnings : []
   withDict.value = text && installed.value > 0 ? suzume.analyze(text) : without.value
 }

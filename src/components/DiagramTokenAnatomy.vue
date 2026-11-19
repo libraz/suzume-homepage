@@ -35,13 +35,13 @@ const m = computed(() =>
         caption: '表層形と同じ原形は薄く表示しています。「食べ」は連用形なので原形は「食べる」になり、助動詞「た」は別のトークンとして続きます。',
       }
     : {
-        head: 'Only 食べ has a lemma that differs from its surface',
+        head: 'Only 食べ has a base form that differs from its surface',
         title:
-          'The seven tokens of 東京で美味しいラーメンを食べた in three rows: surface, POS and lemma. 食べ has the lemma 食べる; every other token has a lemma equal to its surface.',
-        rows: ['surface', 'POS', 'lemma'],
+          'The seven tokens of 東京で美味しいラーメンを食べた in three rows: surface, POS and base form. 食べ has the base form 食べる; every other token has a base form equal to its surface.',
+        rows: ['surface', 'POS', 'base form'],
         note: 'continuative form',
         caption:
-          'Lemmas that equal their surface are drawn faint. 食べ is the continuative form, so its lemma is 食べる, and the auxiliary た follows as a token of its own.',
+          'Base forms that equal their surface are drawn faint. 食べ is the continuative form, so its base form is 食べる, and the auxiliary た follows as a token of its own.',
       }
 )
 </script>

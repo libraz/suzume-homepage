@@ -30,8 +30,8 @@ const m = computed(() =>
         caption: '辞書にない語はパターンの候補から入り、ほかの候補と同じラティスで競います。URL や数値は事前分割でトークンになり、後処理で再び合流します。',
       }
     : {
-        head: 'Normalization comes first; lemmas are fixed after selection',
-        desc: 'Input is normalized and pre-tokenized, a lattice is built from dictionary and pattern candidates, Viterbi selects a path, and post-processing fixes lemmas and merges.',
+        head: 'Normalization comes first; base forms are fixed after selection',
+        desc: 'Input is normalized and pre-tokenized, a lattice is built from dictionary and pattern candidates, Viterbi selects a path, and post-processing fixes base forms and merges.',
         bands: ['Before the lattice', 'Lattice and selection', 'After selection'],
         normH: 'Normalize characters',
         preH: 'Pre-tokenize',
@@ -47,7 +47,7 @@ const m = computed(() =>
         latB: 'nothing is final yet',
         vitD: 'lowest-cost path',
         postH: 'Post-process',
-        postA: 'lemmas and conjugation forms',
+        postA: 'base forms and conjugation forms',
         postB: 'merges numbers; compounds by mode',
         outH: 'Tokens',
         caption: 'A word no dictionary lists enters through the pattern branch and competes in the same lattice as every other candidate. URLs and numbers become tokens at pre-tokenization and rejoin the stream before post-processing.',

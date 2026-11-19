@@ -49,21 +49,21 @@ These words function as indivisible adjectives in modern Japanese. The "stem + �
 
 ### Prolonged Sound Marks
 
-Prolonged sound marks (ー) are merged with the preceding token. For recognized colloquial i-adjectives, Suzume keeps the marks in the surface while normalizing the [lemma](/docs/glossary#lemma) to the ordinary dictionary form.
+Prolonged sound marks (ー) are merged with the preceding token. For recognized colloquial i-adjectives, Suzume keeps the marks in the surface while normalizing the [base form](/docs/glossary#lemma) to the ordinary dictionary form.
 
 <TokenDiff input="そうー" mecab="そう(副詞) / ー(名詞)" suzume="そうー(ADV)" />
 
-<TokenDiff input="すごーーい" mecab="すご(形容詞) / ーー(名詞) / い(名詞)" suzume="すごーーい(ADJ, lemma: すごい)" />
+<TokenDiff input="すごーーい" mecab="すご(形容詞) / ーー(名詞) / い(名詞)" suzume="すごーーい(ADJ, base_form: すごい)" />
 
 <Why>
 
-Prolonged sounds are part of the word they modify. The surface retains the written marks, while the lemma removes the colloquial lengthening and uses the adjective's dictionary form.
+Prolonged sounds are part of the word they modify. The surface retains the written marks, while the base form removes the colloquial lengthening and uses the adjective's dictionary form.
 
 </Why>
 
-Kanji adjective stems also retain expressive spelling: `高ーい` and clipped `高っ` are each one `ADJ` with lemma `高い`. An emphatic internal っ can remain in the lemma: `すっごい` is one `ADJ` with lemma `すっごい`.
+Kanji adjective stems also retain expressive spelling: `高ーい` and clipped `高っ` are each one `ADJ` with base form `高い`. An emphatic internal っ can remain in the base form: `すっごい` is one `ADJ` with base form `すっごい`.
 
-A small vowel extending a particle stays with that particle: `のにぃ` is one `PARTICLE` with lemma `のに`. A clipped greeting such as `ありがとっ` is one `INTJ` with lemma `ありがとう`.
+A small vowel extending a particle stays with that particle: `のにぃ` is one `PARTICLE` with base form `のに`. A clipped greeting such as `ありがとっ` is one `INTJ` with base form `ありがとう`.
 
 ### Emphatic Colloquial Particles
 

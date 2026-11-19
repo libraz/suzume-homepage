@@ -1,6 +1,6 @@
 ---
 title: "Glossary of Japanese Tokenization Terms"
-description: "Plain-language definitions of POS, lemma, conjugation forms, copula, formal nouns, unknown words and other Japanese tokenization terms, with real output."
+description: "Plain-language definitions of POS, base form, conjugation forms, copula, formal nouns, unknown words and other Japanese tokenization terms, with real output."
 ---
 
 # Glossary
@@ -22,13 +22,13 @@ The tag set is listed in the [JavaScript API reference](/docs/api). Where Suzume
 
 A finer label in `extendedPos` that adds the inflected form, the particle role, or the noun subtype to the POS: `VERB_未然`, `AUX_否定`, `NOUN_形式`. In `書かない`, `書か` is `VERB_未然` and `ない` is `AUX_否定`. The values are listed in the [JavaScript API reference](/docs/api).
 
-## Lemma {#lemma}
+## Base Form {#lemma}
 
-The dictionary form of a token, also called the base form. JavaScript exposes it as `baseForm`, Python as `base_form`, and Go as `BaseForm`. In `食べた`, the token `食べ` has the lemma `食べる`. Lemmas let you match every inflected form of a word with one key. They are separate from [normalization](#normalization); see [Normalization Is Not Lemmatization](/docs/analysis-modes#normalization-vs-lemma).
+The dictionary form of a token, the lemma in linguistics. JavaScript exposes it as `baseForm`, Python as `base_form`, and Go as `BaseForm`; the CLI JSON key and the user-dictionary column are `base_form`. In `食べた`, the token `食べ` has the base form `食べる`. Base forms let you match every inflected form of a word with one key. They are separate from [normalization](#normalization); see [Normalization Is Not Lemmatization](/docs/analysis-modes#normalization-vs-lemma).
 
 ## Surface {#surface}
 
-The token's text as it appears in the normalized input. In `飲んだ`, the surface `飲ん` has the lemma `飲む`. Characters left out of the output, such as whitespace and (by default) punctuation, show up as gaps between one token's `end` and the next token's `start`. See [Offsets](/docs/analysis-modes#offsets).
+The token's text as it appears in the normalized input. In `飲んだ`, the surface `飲ん` has the base form `飲む`. Characters left out of the output, such as whitespace and (by default) punctuation, show up as gaps between one token's `end` and the next token's `start`. See [Offsets](/docs/analysis-modes#offsets).
 
 ## Conjugation Type {#conjugation-type}
 
@@ -60,7 +60,7 @@ The two main verb classes. A godan (五段) verb cycles its final kana through t
 
 A sound change in the 連用形 of godan verbs before `た` and `て`. The token gets `extendedPos` `VERB_音便` and `conjForm` `連用形`.
 
-| Text | Token | Lemma | Kind |
+| Text | Token | Base form | Kind |
 |---|---|---|---|
 | `書いた` | `書い` | `書く` | イ音便 (い) |
 | `飲んだ` | `飲ん` | `飲む` | 撥音便 (ん) |
@@ -68,7 +68,7 @@ A sound change in the 連用形 of godan verbs before `た` and `て`. The token
 
 ## Copula {#copula}
 
-The "to be" element after a noun: `だ`, `です`, and contractions such as `じゃ`. Suzume tags it `AUX` with the lemma `だ`. In `本じゃない`, the tokens are `本` (`NOUN`), `じゃ` (`AUX`, lemma `だ`) and `ない` (`ADJ`). See [Copula Negation](/docs/mecab-grammar#copula-negation).
+The "to be" element after a noun: `だ`, `です`, and contractions such as `じゃ`. Suzume tags it `AUX` with the base form `だ`. In `本じゃない`, the tokens are `本` (`NOUN`), `じゃ` (`AUX`, base form `だ`) and `ない` (`ADJ`). See [Copula Negation](/docs/mecab-grammar#copula-negation).
 
 ## Formal Noun {#formal-noun}
 

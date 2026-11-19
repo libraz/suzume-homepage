@@ -53,7 +53,7 @@ description: "日常的なひらがな語、くだけた表記、識別子や UR
 
 <TokenDiff input="そうー" mecab="そう(副詞) / ー(名詞)" suzume="そうー(ADV)" />
 
-<TokenDiff input="すごーーい" mecab="すご(形容詞) / ーー(名詞) / い(名詞)" suzume="すごーーい(ADJ, lemma: すごい)" />
+<TokenDiff input="すごーーい" mecab="すご(形容詞) / ーー(名詞) / い(名詞)" suzume="すごーーい(ADJ, base_form: すごい)" />
 
 <Why>
 

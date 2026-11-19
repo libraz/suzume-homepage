@@ -31,7 +31,7 @@ Compound verbs function as single lexical units in Japanese. Splitting them lose
 
 The desiderative-observation auxiliary たがる, including its inflected forms, is kept as a single auxiliary token.
 
-<TokenDiff input="食べたがる" mecab="食べ / た / がる" suzume="食べ(VERB) / たがる(AUX, lemma: たがる)" />
+<TokenDiff input="食べたがる" mecab="食べ / た / がる" suzume="食べ(VERB) / たがる(AUX, base_form: たがる)" />
 
 <Why>
 
@@ -52,31 +52,31 @@ Grammaticalized subsidiary verbs split off from the main verb. Suzume records th
 
 MeCab's own treatment varies with the dictionary: some combinations come out merged (飲み過ぎ), others split with the 非自立 subcategory.
 
-<TokenDiff input="飲み過ぎた" mecab="飲み(動詞) / 過ぎ(動詞・非自立) / た(助動詞)" suzume="飲み(VERB) / 過ぎ(VERB, lemma: 過ぎる) / た(AUX)" />
+<TokenDiff input="飲み過ぎた" mecab="飲み(動詞) / 過ぎ(動詞・非自立) / た(助動詞)" suzume="飲み(VERB) / 過ぎ(VERB, base_form: 過ぎる) / た(AUX)" />
 
-<TokenDiff input="わかりかねる" mecab="わかり(動詞) / かねる(動詞・非自立)" suzume="わかり(VERB, lemma: わかる) / かねる(AUX)" />
+<TokenDiff input="わかりかねる" mecab="わかり(動詞) / かねる(動詞・非自立)" suzume="わかり(VERB, base_form: わかる) / かねる(AUX)" />
 
-<TokenDiff input="言いそびれた" mecab="言いそびれ(動詞) / た(助動詞)" suzume="言い(VERB, lemma: 言う) / そびれ(AUX, lemma: そびれる) / た(AUX)" />
+<TokenDiff input="言いそびれた" mecab="言いそびれ(動詞) / た(助動詞)" suzume="言い(VERB, base_form: 言う) / そびれ(AUX, base_form: そびれる) / た(AUX)" />
 
 <TokenDiff input="食べ尽くす" mecab="食べ(動詞) / 尽くす(動詞・非自立)" suzume="食べ(VERB) / 尽くす(AUX)" />
 
 <Why>
 
-These subsidiaries add grammatical meaning (degree, possibility, completion) rather than forming a new lexical verb. Keeping the main verb separate preserves its [lemma](/docs/glossary#lemma) for search, and one rule covers the whole family consistently.
+These subsidiaries add grammatical meaning (degree, possibility, completion) rather than forming a new lexical verb. Keeping the main verb separate preserves its [base form](/docs/glossary#lemma) for search, and one rule covers the whole family consistently.
 
 </Why>
 
 ### Pejorative やがる
 
-The pejorative auxiliary やがる stays whole after a verb continuative. The IPA dictionary splits this form into parts of やる and がる; Suzume assigns the auxiliary its own lemma and `AUX_卑罵` subtype.
+The pejorative auxiliary やがる stays whole after a verb continuative. The IPA dictionary splits this form into parts of やる and がる; Suzume assigns the auxiliary its own base form and `AUX_卑罵` subtype.
 
-<TokenDiff input="食べやがった" mecab="食べ(動詞) / や(動詞・非自立, lemma: やる) / がっ(動詞・接尾, lemma: がる) / た(助動詞)" suzume="食べ(VERB, lemma: 食べる) / やがっ(AUX, lemma: やがる) / た(AUX)" />
+<TokenDiff input="食べやがった" mecab="食べ(動詞) / や(動詞・非自立, base_form: やる) / がっ(動詞・接尾, base_form: がる) / た(助動詞)" suzume="食べ(VERB, base_form: 食べる) / やがっ(AUX, base_form: やがる) / た(AUX)" />
 
 ### Negative ずに
 
 The negative auxiliary ず and the following particle に remain separate, preserving the grammatical boundary.
 
-<TokenDiff input="食べずに" mecab="食べ / ず / に" suzume="食べ(VERB) / ず(AUX, lemma: ぬ) / に(PARTICLE)" />
+<TokenDiff input="食べずに" mecab="食べ / ず / に" suzume="食べ(VERB) / ず(AUX, base_form: ぬ) / に(PARTICLE)" />
 
 <Why>
 
@@ -90,9 +90,9 @@ Unlike the closed [nai-adjective](/docs/mecab-text#nai-adjectives) word list, pr
 
 <TokenDiff input="揺るぎない" mecab="揺るぎない(形容詞)" suzume="揺るぎ(NOUN) / ない(ADJ)" />
 
-<TokenDiff input="やりきれない" mecab="やりきれない(形容詞)" suzume="やりきれ(VERB, lemma: やりきれる) / ない(AUX)" />
+<TokenDiff input="やりきれない" mecab="やりきれない(形容詞)" suzume="やりきれ(VERB, base_form: やりきれる) / ない(AUX)" />
 
-<TokenDiff input="やむを得ない" mecab="やむを得ない(形容詞)" suzume="やむ(VERB) / を(PARTICLE) / 得(VERB, lemma: 得る) / ない(AUX)" />
+<TokenDiff input="やむを得ない" mecab="やむを得ない(形容詞)" suzume="やむ(VERB) / を(PARTICLE) / 得(VERB, base_form: 得る) / ない(AUX)" />
 
 ### Classical and Literary Endings
 
@@ -109,9 +109,9 @@ The conjectural らむ follows a terminal verb form. Suzume retains that verb bo
 
 <TokenDiff input="行くらむ" mecab="行(名詞) / くらむ(動詞)" suzume="行く(VERB) / らむ(AUX)" />
 
-Classical adjective continuatives such as 美しかり keep their inflection together and their modern lemma. The following けり remains a separate past auxiliary:
+Classical adjective continuatives such as 美しかり keep their inflection together and their modern base form. The following けり remains a separate past auxiliary:
 
-<TokenDiff input="美しかりけり" mecab="美し(形容詞, lemma: 美しい) / かり(動詞, lemma: かりる) / けり(助動詞)" suzume="美しかり(ADJ, lemma: 美しい) / けり(AUX)" />
+<TokenDiff input="美しかりけり" mecab="美し(形容詞, base_form: 美しい) / かり(動詞, base_form: かりる) / けり(助動詞)" suzume="美しかり(ADJ, base_form: 美しい) / けり(AUX)" />
 
 ### Colloquial Auxiliary Forms
 
@@ -119,14 +119,14 @@ Past conjectural, fused desiderative, and volitional forms retain their auxiliar
 
 | Input | Suzume |
 |-------|--------|
-| 食べたろう | `食べ(VERB) / たろ(AUX, lemma: た) / う(AUX)` |
-| 食べてえ | `食べ(VERB) / てえ(AUX, lemma: たい)` |
-| いこう | `いこ(VERB, lemma: いく) / う(AUX)` |
-| ゆこう | `ゆこ(VERB, lemma: ゆく) / う(AUX)` |
+| 食べたろう | `食べ(VERB) / たろ(AUX, base_form: た) / う(AUX)` |
+| 食べてえ | `食べ(VERB) / てえ(AUX, base_form: たい)` |
+| いこう | `いこ(VERB, base_form: いく) / う(AUX)` |
+| ゆこう | `ゆこ(VERB, base_form: ゆく) / う(AUX)` |
 
 ### Ra-Nuki Potentials
 
-MeCab lists a few ra-nuki potentials such as 見れる as verbs of their own and splits the rest into the verb and the suffix れる. Suzume returns every ra-nuki potential as one `VERB` whose lemma is the potential form.
+MeCab lists a few ra-nuki potentials such as 見れる as verbs of their own and splits the rest into the verb and the suffix れる. Suzume returns every ra-nuki potential as one `VERB` whose base form is the potential form.
 
 <TokenDiff input="食べれる" mecab="食べ(動詞) / れる(動詞・接尾)" suzume="食べれる(VERB)" />
 
@@ -163,7 +163,7 @@ Fixed function words are kept whole even when a dictionary-driven analysis fragm
 Suzume preserves the internal verb and particle boundaries of productive
 constructions instead of treating the whole spelling as a fixed function word.
 
-<TokenDiff input="とすれば" mecab="とすれば(接続詞)" suzume="と(PARTICLE) / すれ(VERB, lemma: する) / ば(PARTICLE)" />
+<TokenDiff input="とすれば" mecab="とすれば(接続詞)" suzume="と(PARTICLE) / すれ(VERB, base_form: する) / ば(PARTICLE)" />
 
 The same rule gives を / もっ / て for をもって. Closed expressions with no
 productive verb boundary remain whole, as in [や否や](#closed-compound-particles).
@@ -242,7 +242,7 @@ After a nominal predicate, Suzume treats じゃ as the [copula](/docs/glossary#c
 adjective. The nominal host is part of the comparison so the copular context is
 explicit.
 
-<TokenDiff input="本じゃない" mecab="本(名詞) / じゃ(助詞) / ない(助動詞)" suzume="本(NOUN) / じゃ(AUX, lemma: だ) / ない(ADJ)" />
+<TokenDiff input="本じゃない" mecab="本(名詞) / じゃ(助詞) / ない(助動詞)" suzume="本(NOUN) / じゃ(AUX, base_form: だ) / ない(ADJ)" />
 
 <Why>
 
@@ -255,7 +255,7 @@ visible.
 
 MeCab sometimes merges [godan](/docs/glossary#godan-ichidan) verb 未然形 + causative さ into one token. Suzume normalizes this inconsistency.
 
-<TokenDiff input="飲まされた" mecab="飲まさ(動詞) / れ(動詞・接尾) / た(助動詞)" suzume="飲ま(VERB, lemma: 飲む) / さ(AUX, lemma: す) / れ(AUX) / た(AUX)" />
+<TokenDiff input="飲まされた" mecab="飲まさ(動詞) / れ(動詞・接尾) / た(助動詞)" suzume="飲ま(VERB, base_form: 飲む) / さ(AUX, base_form: す) / れ(AUX) / た(AUX)" />
 
 <Why>
 

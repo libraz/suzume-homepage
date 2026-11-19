@@ -64,11 +64,11 @@ MeCab はナ形容詞語幹を名詞（形容動詞語幹）として分類し�
 
 「**名詞化のさ**」は形容詞を名詞化しますが、Suzume は形容詞語幹を見えるまま保ちます。
 
-<TokenDiff input="暖かさ" mecab="暖か(形容詞・自立, lemma: 暖かい) / さ(名詞・接尾)" suzume="暖か(ADJ, lemma: 暖かい) / さ(SUFFIX)" />
+<TokenDiff input="暖かさ" mecab="暖か(形容詞・自立, base_form: 暖かい) / さ(名詞・接尾)" suzume="暖か(ADJ, base_form: 暖かい) / さ(SUFFIX)" />
 
 同じ名詞化の接尾辞は「らしい」の語幹にも続きます。「本らしさ」では、Suzume は「らし」を助動詞の拡張品詞 `AUX_推定語幹`、「さ」を接尾辞とします。IPA 辞書はこの「さ」を終助詞とします。
 
-<TokenDiff input="本らしさ" mecab="本(名詞) / らし(助動詞, lemma: らしい) / さ(助詞・終助詞)" suzume="本(NOUN) / らし(AUX, lemma: らしい) / さ(SUFFIX)" />
+<TokenDiff input="本らしさ" mecab="本(名詞) / らし(助動詞, base_form: らしい) / さ(助詞・終助詞)" suzume="本(NOUN) / らし(AUX, base_form: らしい) / さ(SUFFIX)" />
 
 気配を表す接尾辞「っけ」は、同じ表記の終助詞とは区別します。「飾りっけ」では名詞の後に続く接尾辞として `SUFFIX_気配` を付けます。
 
@@ -78,7 +78,7 @@ MeCab はナ形容詞語幹を名詞（形容動詞語幹）として分類し�
 
 「**X 的＋な**」は 1 つのナ形容詞として扱います。
 
-<TokenDiff input="積極的な性格" mecab="積極(名詞) / 的(名詞・接尾) / な(助動詞) / 性格(名詞)" suzume="積極的(ADJ) / な(AUX, lemma: だ) / 性格(NOUN)" />
+<TokenDiff input="積極的な性格" mecab="積極(名詞) / 的(名詞・接尾) / な(助動詞) / 性格(名詞)" suzume="積極的(ADJ) / な(AUX, base_form: だ) / 性格(NOUN)" />
 
 中、抜き、建てなど、トークン境界を変える接尾辞は [複合語・数量・名前](/ja/docs/mecab-compounds#数量・状態の接尾辞) を参照してください。
 
@@ -86,9 +86,9 @@ MeCab はナ形容詞語幹を名詞（形容動詞語幹）として分類し�
 
 名詞として使われる動詞連用形は、MeCab の辞書が動詞の活用形とする場合でも `NOUN` を保ちます。
 
-<TokenDiff input="推しが尊い" mecab="推し(動詞・連用形, lemma: 推す) / が(助詞) / 尊い(形容詞)" suzume="推し(NOUN) / が(PARTICLE) / 尊い(ADJ)" />
+<TokenDiff input="推しが尊い" mecab="推し(動詞・連用形, base_form: 推す) / が(助詞) / 尊い(形容詞)" suzume="推し(NOUN) / が(PARTICLE) / 尊い(ADJ)" />
 
-<TokenDiff input="終わりが近い" mecab="終わり(動詞・連用形, lemma: 終わる) / が(助詞) / 近い(形容詞)" suzume="終わり(NOUN) / が(PARTICLE) / 近い(ADJ)" />
+<TokenDiff input="終わりが近い" mecab="終わり(動詞・連用形, base_form: 終わる) / が(助詞) / 近い(形容詞)" suzume="終わり(NOUN) / が(PARTICLE) / 近い(ADJ)" />
 
 動詞由来の形は文脈によっても変わります。下の[個別単語の品詞の違い](#個別単語の品詞の違い)にある「違い」「推し」も参照してください。
 
@@ -102,7 +102,7 @@ MeCab はカタカナのオノマトペ（畳語パターン）を名詞とし�
 
 <TokenDiff input="ぴかぴかっと光る" mecab="ぴかぴか(副詞) / っと(助詞) / 光る(動詞)" suzume="ぴかぴかっと(ADV) / 光る(VERB)" />
 
-<TokenDiff input="ぷるんっとした" mecab="ぷるんっとした(名詞)" suzume="ぷるんっと(ADV) / し(VERB, lemma: する) / た(AUX)" />
+<TokenDiff input="ぷるんっとした" mecab="ぷるんっとした(名詞)" suzume="ぷるんっと(ADV) / し(VERB, base_form: する) / た(AUX)" />
 
 ひらがなの反復も `ADV` として保持し、後半が濁音になる「はるばる」「ほのぼの」にも対応します。「恐る恐る」「泣き泣き」のように漢字を含む反復も同じタグです。後続の副詞的な「と」は分離し、「しっとりと」は `しっとり(ADV) / と(PARTICLE)` になります。
 
@@ -134,17 +134,17 @@ MeCab はカタカナのオノマトペ（畳語パターン）を名詞とし�
 
 <TokenDiff input="食べてしまう" mecab="食べ(動詞) / て(助詞) / しまう(動詞・非自立)" suzume="食べ(VERB) / て(PARTICLE) / しまう(AUX)" />
 
-<TokenDiff input="食べちゃった" mecab="食べ(動詞) / ちゃっ(動詞・非自立) / た(助動詞)" suzume="食べ(VERB) / ちゃっ(AUX, lemma: ちゃう) / た(AUX)" />
+<TokenDiff input="食べちゃった" mecab="食べ(動詞) / ちゃっ(動詞・非自立) / た(助動詞)" suzume="食べ(VERB) / ちゃっ(AUX, base_form: ちゃう) / た(AUX)" />
 
 **縮約進行形の てる/でる：** それぞれの縮約形を補助動詞の原形として保持します。
 
-<TokenDiff input="読んでる" mecab="読ん(動詞) / でる(動詞・非自立)" suzume="読ん(VERB, lemma: 読む) / でる(AUX, lemma: でる)" />
+<TokenDiff input="読んでる" mecab="読ん(動詞) / でる(動詞・非自立)" suzume="読ん(VERB, base_form: 読む) / でる(AUX, base_form: でる)" />
 
-「てる」では、`食べてる` が `食べ(VERB, lemma: 食べる) / てる(AUX, lemma: てる)` になります。
+「てる」では、`食べてる` が `食べ(VERB, base_form: 食べる) / てる(AUX, base_form: てる)` になります。
 
 **謙譲の「いただける」** は依頼文でも `VERB` とし、後続の丁寧形・否定形を補助動詞として分類します。
 
-<TokenDiff input="ご確認いただけます" mecab="ご(接頭詞) / 確認(名詞) / いただけ(動詞・自立) / ます(助動詞)" suzume="ご(PREFIX) / 確認(NOUN) / いただけ(VERB, lemma: いただける) / ます(AUX)" />
+<TokenDiff input="ご確認いただけます" mecab="ご(接頭詞) / 確認(名詞) / いただけ(動詞・自立) / ます(助動詞)" suzume="ご(PREFIX) / 確認(NOUN) / いただけ(VERB, base_form: いただける) / ます(AUX)" />
 
 **結果状態の「てある」は例外です。** 「ある」は存在の意味を保ち `VERB` のままです。
 
@@ -154,7 +154,7 @@ MeCab はカタカナのオノマトペ（畳語パターン）を名詞とし�
 
 移動動詞の前にあるひらがなの連用形は、目的表現でも `VERB` のまま扱います。また、文語的な連用形＋「ゆく/いく」は後半を動詞として扱います。
 
-<TokenDiff input="およぎに行く" mecab="およぎ(動詞) / に(助詞) / 行く(動詞)" suzume="およぎ(VERB, lemma: およぐ) / に(PARTICLE) / 行く(VERB)" />
+<TokenDiff input="およぎに行く" mecab="およぎ(動詞) / に(助詞) / 行く(動詞)" suzume="およぎ(VERB, base_form: およぐ) / に(PARTICLE) / 行く(VERB)" />
 
 <TokenDiff input="散りゆく" mecab="散り(動詞) / ゆく(動詞・非自立)" suzume="散り(VERB) / ゆく(VERB)" />
 
@@ -162,23 +162,23 @@ MeCab はカタカナのオノマトペ（畳語パターン）を名詞とし�
 
 短いひらがなの[撥音便](/ja/docs/glossary#onbin)が MeCab で名詞として解析された場合でも、後続の「だ/で」と活用構造から動詞と原形を復元します。また、語末の「う」が助動詞として分離された[五段](/ja/docs/glossary#godan-ichidan)ワ行動詞は一語に戻します。
 
-<TokenDiff input="かんで" mecab="かん(名詞) / で(助詞)" suzume="かん(VERB, lemma: かむ) / で" />
+<TokenDiff input="かんで" mecab="かん(名詞) / で(助詞)" suzume="かん(VERB, base_form: かむ) / で" />
 
-<TokenDiff input="つかう" mecab="つか(動詞・未然形, lemma: つく) / う(助動詞)" suzume="つかう(VERB)" />
+<TokenDiff input="つかう" mecab="つか(動詞・未然形, base_form: つく) / う(助動詞)" suzume="つかう(VERB)" />
 
 ### 敬語依頼の動詞語幹
 
 「お/ご＋連用形＋くださる/いたす/いただく」では、名詞と同形の連用形を文法構造から動詞に復元します。
 
-<TokenDiff input="お立ちください" mecab="お立ち(名詞) / ください(動詞)" suzume="お(PREFIX) / 立ち(VERB, lemma: 立つ) / ください(VERB)" />
+<TokenDiff input="お立ちください" mecab="お立ち(名詞) / ください(動詞)" suzume="お(PREFIX) / 立ち(VERB, base_form: 立つ) / ください(VERB)" />
 
 ### で＋あるコピュラの処理
 
 Suzume はコピュラ「である」パターンに文脈を考慮した品詞判定を行います。
 
-<TokenDiff input="重要である" mecab="重要(名詞・形容動詞語幹) / で(助動詞) / ある(助動詞)" suzume="重要(ADJ) / で(AUX, lemma: だ) / ある(VERB)" />
+<TokenDiff input="重要である" mecab="重要(名詞・形容動詞語幹) / で(助動詞) / ある(助動詞)" suzume="重要(ADJ) / で(AUX, base_form: だ) / ある(VERB)" />
 
-<TokenDiff input="問題であった" mecab="問題(名詞・ナイ形容詞語幹) / で(助動詞) / あっ(助動詞) / た(助動詞)" suzume="問題(NOUN) / で(AUX, lemma: だ) / あっ(VERB, lemma: ある) / た(AUX)" />
+<TokenDiff input="問題であった" mecab="問題(名詞・ナイ形容詞語幹) / で(助動詞) / あっ(助動詞) / た(助動詞)" suzume="問題(NOUN) / で(AUX, base_form: だ) / あっ(VERB, base_form: ある) / た(AUX)" />
 
 ### ないの文脈依存判定
 
@@ -200,17 +200,17 @@ Suzume は「ない/なく/なかっ」が存在形容詞として機能する�
 
 Suzume は、口語の縮約仮定形を一つの活用語として認識し、原形を保持します。
 
-<TokenDiff input="行きゃ" mecab="行きゃ(動詞, lemma: 行く)" suzume="行きゃ(VERB, lemma: 行く)" />
+<TokenDiff input="行きゃ" mecab="行きゃ(動詞, base_form: 行く)" suzume="行きゃ(VERB, base_form: 行く)" />
 
-<TokenDiff input="読めりゃ" mecab="読めりゃ(動詞, lemma: 読める)" suzume="読めりゃ(VERB, lemma: 読める)" />
+<TokenDiff input="読めりゃ" mecab="読めりゃ(動詞, base_form: 読める)" suzume="読めりゃ(VERB, base_form: 読める)" />
 
-<TokenDiff input="早けりゃ" mecab="早けりゃ(形容詞, lemma: 早い)" suzume="早けりゃ(ADJ, lemma: 早い)" />
+<TokenDiff input="早けりゃ" mecab="早けりゃ(形容詞, base_form: 早い)" suzume="早けりゃ(ADJ, base_form: 早い)" />
 
 動詞形の [`extendedPos`](/ja/docs/glossary#extended-pos) は `VERB_仮定縮約`、形容詞形は形容詞の活用カテゴリです。
 
 ### 口語の動詞縮約
 
-「食べらんない」では、縮約された可能の助動詞を分離し、`食べ(VERB) / らん(AUX, lemma: られる) / ない(AUX)` とします。禁止の「な」の前で「る」が「ん」に縮約した形は動詞に残し、「ふざけんなよ」は `ふざけん(VERB, lemma: ふざける) / な(PARTICLE) / よ(PARTICLE)` になります。
+「食べらんない」では、縮約された可能の助動詞を分離し、`食べ(VERB) / らん(AUX, base_form: られる) / ない(AUX)` とします。禁止の「な」の前で「る」が「ん」に縮約した形は動詞に残し、「ふざけんなよ」は `ふざけん(VERB, base_form: ふざける) / な(PARTICLE) / よ(PARTICLE)` になります。
 
 ## 助詞と機能語
 
@@ -235,7 +235,7 @@ MeCab は特定の文脈で助詞を名詞として分類します。Suzume は 
 | 英語はおろか | おろか | `PARTICLE` | 「〜はもちろん」の助詞 |
 | そうや | や | `AUX`（原形: だ） | 方言のコピュラ |
 
-くだけたコピュラも「です」と同じ境界で分割します。「マジっすか」は `マジ(NOUN) / っす(AUX, lemma: です) / か(PARTICLE)`、「そうっした」は `そう(ADV) / っし(AUX, lemma: です) / た(AUX)` になります。
+くだけたコピュラも「です」と同じ境界で分割します。「マジっすか」は `マジ(NOUN) / っす(AUX, base_form: です) / か(PARTICLE)`、「そうっした」は `そう(ADV) / っし(AUX, base_form: です) / た(AUX)` になります。
 
 Suzume は一部の方言の述語末尾や助詞も文脈から判定します。たとえば「あかん」「へん」は `AUX`、「ねん」「さかい」は `PARTICLE`、丁寧なコピュラ「どす」は `AUX` です。すべての方言表現を網羅するものではありません。
 
@@ -265,9 +265,9 @@ Suzume は曖昧な語に対して文脈を考慮した品詞判定を行いま�
 
 **よう：** [未然形](/ja/docs/glossary#mizenkei)の後の意志の「う」は `AUX` です。「ような」「このような方法」「夢のような話だ」では、「よう」を[形式名詞](/ja/docs/glossary#formal-noun)の `NOUN`、「な」を原形「だ」のコピュラ `AUX` として判定します。
 
-<TokenDiff input="見よう" mecab="見よ(動詞) / う(助動詞)" suzume="見よ(VERB, lemma: 見る) / う(AUX)" />
+<TokenDiff input="見よう" mecab="見よ(動詞) / う(助動詞)" suzume="見よ(VERB, base_form: 見る) / う(AUX)" />
 
-<TokenDiff input="ような" mecab="よう(名詞・非自立) / な(助動詞)" suzume="よう(NOUN) / な(AUX, lemma: だ)" />
+<TokenDiff input="ような" mecab="よう(名詞・非自立) / な(助動詞)" suzume="よう(NOUN) / な(AUX, base_form: だ)" />
 
 **なら：** 単独の条件表現は助詞のままですが、否定の前（ならない、ならなかった）では動詞「なる」として解析されます。
 

@@ -3,32 +3,80 @@
  *
  * @example
  * ```typescript
- * import { Suzume } from 'suzume';
+ * import { Suzume } from '@libraz/suzume';
  *
  * const suzume = await Suzume.create();
- * const result = suzume.analyze('すもももももももものうち');
- * console.log(result);
+ * const morphemes = suzume.analyze('すもももももももものうち');
+ * console.log(morphemes);
  * ```
  */
 import { C_LAYOUTS } from './abi_layout.js';
 import { decodeAnalysisResult, decodeTags, heapBytes } from './decode.js';
-export var ErrorCode;
-(function (ErrorCode) {
-    ErrorCode[ErrorCode["Success"] = 0] = "Success";
-    ErrorCode[ErrorCode["InvalidUtf8"] = 1] = "InvalidUtf8";
-    ErrorCode[ErrorCode["DictionaryLoadFailed"] = 2] = "DictionaryLoadFailed";
-    ErrorCode[ErrorCode["FileNotFound"] = 3] = "FileNotFound";
-    ErrorCode[ErrorCode["Parse"] = 4] = "Parse";
-    ErrorCode[ErrorCode["OutOfMemory"] = 5] = "OutOfMemory";
-    ErrorCode[ErrorCode["InvalidInput"] = 6] = "InvalidInput";
-    ErrorCode[ErrorCode["Internal"] = 7] = "Internal";
-})(ErrorCode || (ErrorCode = {}));
+/**
+ * Error categories carried by {@link SuzumeError.code}. Values 0-7 mirror the
+ * C ABI's `SUZUME_ERROR_*`; `Unknown` (255) is reserved for bindings and is
+ * what any other value maps to.
+ */
+export const ErrorCode = Object.freeze({
+    Success: 0,
+    InvalidUtf8: 1,
+    DictionaryLoadFailed: 2,
+    FileNotFound: 3,
+    Parse: 4,
+    OutOfMemory: 5,
+    InvalidInput: 6,
+    Internal: 7,
+    Unknown: 255,
+});
+const ERROR_CODE_VALUES = new Set(Object.values(ErrorCode));
+/**
+ * Every error this package throws: invalid input (`code` InvalidInput, a
+ * message naming the option and the accepted values), use after `destroy()`,
+ * and native failures, whose message is the library's own text.
+ */
 export class SuzumeError extends Error {
-    constructor(message, code = ErrorCode.Internal) {
+    /**
+     * @param code - any number; values outside {@link ErrorCode} become `ErrorCode.Unknown`
+     */
+    constructor(message, code = ErrorCode.Internal, options) {
         super(message);
         this.name = 'SuzumeError';
-        this.code = code;
+        this.code = ERROR_CODE_VALUES.has(code) ? code : ErrorCode.Unknown;
+        if (options?.operation !== undefined) {
+            this.operation = options.operation;
+        }
+        if (options !== undefined && 'cause' in options) {
+            this.cause = options.cause;
+        }
     }
+}
+const RELEASED_MESSAGE = 'Suzume instance has been released';
+const MAX_SIZE_OPTION = 0xffffffff;
+/** Render a rejected value the same way in every binding. */
+function renderValue(value) {
+    if (typeof value === 'string') {
+        return JSON.stringify(value);
+    }
+    if (typeof value === 'number' || typeof value === 'boolean' || value === undefined) {
+        return String(value);
+    }
+    if (value === null) {
+        return 'null';
+    }
+    if (Array.isArray(value)) {
+        return 'array';
+    }
+    if (typeof value === 'object') {
+        return 'object';
+    }
+    return 'value';
+}
+function invalidInput(operation, message, cause) {
+    return new SuzumeError(message, ErrorCode.InvalidInput, cause === undefined ? { operation } : { operation, cause });
+}
+/** The snake_case spelling every binding uses in messages (`preserveVu` -> `preserve_vu`). */
+function messageName(name) {
+    return name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 }
 const modulePromises = new Map();
 async function instantiateModule(wasmPath, freshWasmModule) {
@@ -73,20 +121,85 @@ const EXTENDED_OPTION_DEFAULTS = {
     mode: 'normal',
     lemmatize: true,
     mergeCompounds: false,
-    skipUserDictionary: false,
+    skipBundledUserDictionary: false,
     skipCoreDictionary: false,
     skipEnvConfig: false,
     reportScorerConfig: false,
     scorerOptions: null,
     dataDirectory: null,
 };
+/** Look up a caller-supplied name in a table, ignoring inherited keys such as `constructor`. */
+function ownEntry(table, key) {
+    return Object.getOwnPropertyDescriptor(table, key)?.value;
+}
+/** Validate a tag option that the C struct stores as a 32-bit `size_t`; -0 becomes 0. */
+function sizeOption(operation, name, value) {
+    if (typeof value !== 'number' ||
+        !Number.isInteger(value) ||
+        value < 0 ||
+        value > MAX_SIZE_OPTION) {
+        throw invalidInput(operation, `invalid ${messageName(name)}: ${renderValue(value)} (expected an integer from 0 to ${MAX_SIZE_OPTION})`);
+    }
+    return value + 0;
+}
+function modeCode(operation, mode) {
+    const code = typeof mode === 'string' ? ownEntry(ANALYSIS_MODE_CODES, mode) : undefined;
+    if (code === undefined) {
+        throw invalidInput(operation, `invalid mode: ${renderValue(mode)} (expected one of: ${Object.keys(ANALYSIS_MODE_CODES).join(', ')})`);
+    }
+    return code;
+}
+function booleanOption(operation, name, value) {
+    if (value !== undefined && typeof value !== 'boolean') {
+        throw invalidInput(operation, `invalid ${messageName(name)}: ${renderValue(value)} (expected a boolean)`);
+    }
+}
+function stringArgument(operation, name, value) {
+    if (typeof value !== 'string') {
+        throw invalidInput(operation, `invalid ${name}: ${renderValue(value)} (expected a string)`);
+    }
+    return value;
+}
+/** Serialize `scorerOptions` to the JSON text the C struct carries, or null when absent. */
+function scorerOptionsJson(value) {
+    if (value === undefined || value === null) {
+        return null;
+    }
+    let json;
+    if (typeof value === 'string') {
+        json = value;
+    }
+    else {
+        try {
+            // JSON.stringify escapes a lone surrogate as ASCII, so check each key and string first.
+            json = JSON.stringify(value, (key, member) => {
+                assertWellFormedUtf16('create', 'scorer_options', key);
+                if (typeof member === 'string') {
+                    assertWellFormedUtf16('create', 'scorer_options', member);
+                }
+                return member;
+            });
+        }
+        catch (error) {
+            if (error instanceof SuzumeError) {
+                throw error;
+            }
+            throw invalidInput('create', 'invalid scorer_options: not serializable as JSON', error);
+        }
+    }
+    assertWellFormedUtf16('create', 'scorer_options', json);
+    if (json.includes('\0')) {
+        throw invalidInput('create', 'invalid scorer_options: contains a NUL character');
+    }
+    return json;
+}
 const EXTENDED_BOOL_FIELDS = [
     'preserveVu',
     'preserveCase',
     'preserveSymbols',
     'lemmatize',
     'mergeCompounds',
-    'skipUserDictionary',
+    'skipBundledUserDictionary',
     'skipCoreDictionary',
     'skipEnvConfig',
     'reportScorerConfig',
@@ -95,7 +208,7 @@ const EXTENDED_BOOL_FIELDS = [
 const TAG_OPTION_DEFAULTS = {
     posFilter: 0,
     excludeBasic: false,
-    useLemma: true,
+    useBaseForm: true,
     minLength: 2,
     maxTags: 0,
     excludeParticles: true,
@@ -106,29 +219,77 @@ const TAG_OPTION_DEFAULTS = {
 };
 const TAG_BOOL_FIELDS = [
     'excludeBasic',
-    'useLemma',
+    'useBaseForm',
     'excludeParticles',
     'excludeAuxiliaries',
     'excludeFormalNouns',
     'excludeLowInfo',
     'removeDuplicates',
 ];
+// Each name's native SUZUME_TAG_POS_* bit.
 const TAG_POS_FILTER_BITS = {
-    noun: 1,
-    verb: 2,
-    adjective: 4,
-    adverb: 8,
-    particle: 16,
-    auxiliary: 32,
+    NOUN: 1,
+    VERB: 2,
+    ADJ: 4,
+    ADV: 8,
+    PARTICLE: 16,
+    AUX: 32,
 };
-function resolveTagPosFilter(options) {
-    const selectedPos = options.posFilter !== undefined ? options.posFilter : options.pos;
+/** Write each (already validated) boolean field as one heap byte, falling back to its default when unset. */
+function writeBoolFields(heap, structPtr, layout, fields, options, defaults) {
+    for (const field of fields) {
+        heap[structPtr + layout[field]] = (options[field] ?? defaults[field]) ? 1 : 0;
+    }
+}
+/** Read a native C string; a NULL pointer and an empty string both mean "missing". */
+function nativeString(module, pointer) {
+    if (pointer === 0) {
+        return undefined;
+    }
+    const value = module.UTF8ToString(pointer);
+    return value === '' ? undefined : value;
+}
+/**
+ * Build the error for a native call that reported failure: the library's own
+ * text and code, or `<operation> failed` when it left no text. A failure whose
+ * code reads Success is the library breaking its contract, i.e. Internal.
+ */
+function nativeError(module, operation) {
+    const code = module._suzume_last_error_code();
+    const fallback = `${operation} failed`;
+    if (code === ErrorCode.Success) {
+        return new SuzumeError(fallback, ErrorCode.Internal, { operation });
+    }
+    const text = nativeString(module, module._suzume_last_error());
+    return new SuzumeError(text ?? fallback, code, { operation });
+}
+function readVersion(module) {
+    return module.UTF8ToString(module._suzume_version());
+}
+/** Instantiate the WASM runtime, reporting a load failure as an Internal error of `operation`. */
+async function loadModule(operation, wasmPath, freshWasmModule) {
+    try {
+        return await instantiateModule(wasmPath, freshWasmModule);
+    }
+    catch (error) {
+        const text = error instanceof Error ? error.message : '';
+        return Promise.reject(new SuzumeError(text || `${operation} failed`, ErrorCode.Internal, {
+            operation,
+            cause: error,
+        }));
+    }
+}
+/** The native bitmask for a label or an array of labels; absent or null selects every POS. */
+function tagPosFilter(value) {
+    if (value === undefined || value === null) {
+        return 0;
+    }
+    const names = Array.isArray(value) ? value : [value];
     let filter = 0;
-    for (const pos of selectedPos ?? []) {
-        const bit = TAG_POS_FILTER_BITS[pos];
+    for (const name of names) {
+        const bit = typeof name === 'string' ? ownEntry(TAG_POS_FILTER_BITS, name) : undefined;
         if (bit === undefined) {
-            throw new Error(`unknown POS filter name: ${JSON.stringify(pos)} ` +
-                `(expected one of ${Object.keys(TAG_POS_FILTER_BITS).sort().join(', ')})`);
+            throw invalidInput('generate_tags', `invalid pos_filter: ${renderValue(name)} (expected one of: ${Object.keys(TAG_POS_FILTER_BITS).join(', ')})`);
         }
         filter |= bit;
     }
@@ -140,8 +301,8 @@ const registry = new FinalizationRegistry((ref) => {
         ref.handle = 0;
     }
 });
-/** Throws InvalidUtf8 for an unpaired surrogate, which has no UTF-8 encoding. */
-function assertWellFormedUtf16(value) {
+/** Rejects an unpaired surrogate, which has no UTF-8 encoding, as invalid input named `name`. */
+function assertWellFormedUtf16(operation, name, value) {
     for (let idx = 0; idx < value.length; idx++) {
         const codeUnit = value.charCodeAt(idx);
         if (codeUnit < 0xd800 || codeUnit > 0xdfff) {
@@ -155,25 +316,32 @@ function assertWellFormedUtf16(value) {
                 continue;
             }
         }
-        throw new SuzumeError('Input contains an unpaired UTF-16 surrogate', ErrorCode.InvalidUtf8);
+        throw invalidInput(operation, `invalid ${name}: contains an unpaired surrogate`);
     }
 }
-/** Copy a string into freshly malloc'd NUL-terminated UTF-8; the caller frees `pointer`. */
+/**
+ * Copy a well-formed string into freshly malloc'd NUL-terminated UTF-8; the
+ * caller frees `pointer`. `payloadByteLength` excludes the trailing NUL.
+ */
 function allocUtf8(module, value) {
-    assertWellFormedUtf16(value);
-    const byteLength = module.lengthBytesUTF8(value) + 1;
-    const pointer = module._malloc(byteLength);
+    const payloadByteLength = module.lengthBytesUTF8(value);
+    const bufferSize = payloadByteLength + 1;
+    const pointer = module._malloc(bufferSize);
     try {
-        module.stringToUTF8(value, pointer, byteLength);
+        module.stringToUTF8(value, pointer, bufferSize);
     }
     catch (error) {
         module._free(pointer);
         throw error;
     }
-    return { pointer, byteLength };
+    return { pointer, payloadByteLength };
 }
 /**
  * Suzume instance for Japanese tokenization.
+ *
+ * Every call on an instance is synchronous and runs to completion, so one
+ * instance can be shared freely within a JavaScript thread. A worker needs its
+ * own instance, since a WebAssembly module belongs to the thread that loaded it.
  *
  * Error contract note: under the WebAssembly build, a memory-allocation failure
  * aborts the module rather than returning NULL, so the C++ allocation-failure
@@ -183,6 +351,7 @@ function allocUtf8(module, value) {
 export class Suzume {
     constructor(module, handle) {
         this._posLabels = new Map();
+        this._posJapaneseLabels = new Map();
         this._conjugationTypeLabels = new Map();
         this._conjugationFormLabels = new Map();
         this._extendedPosLabels = new Map();
@@ -195,19 +364,28 @@ export class Suzume {
     /**
      * Create a new Suzume instance
      *
-     * @param options - Optional configuration options
+     * @param options - Optional configuration options; unknown keys are ignored
      * @returns Promise resolving to Suzume instance
+     * @throws {SuzumeError} InvalidInput for an invalid option (before the module
+     *   loads), Internal when the WASM module fails to load, or the native code
+     *   and text when the library rejects the configuration
      */
     static async create(options) {
+        const modeValue = options?.mode === undefined ? EXTENDED_OPTION_DEFAULTS.mode : options.mode;
+        const mode = modeCode('create', modeValue);
+        for (const field of EXTENDED_BOOL_FIELDS) {
+            booleanOption('create', field, options?.[field]);
+        }
+        const scorerJson = scorerOptionsJson(options?.scorerOptions);
         const wasmPath = options?.wasmPath;
-        const module = await instantiateModule(wasmPath, options?.freshWasmModule === true);
+        const module = await loadModule('create', wasmPath, options?.freshWasmModule === true);
         let handle;
         if (options &&
             (EXTENDED_BOOL_FIELDS.some((field) => options[field] !== undefined) ||
                 options.mode !== undefined ||
-                options.scorerOptions !== undefined)) {
+                scorerJson !== null)) {
             // Create with options
-            const layout = C_LAYOUTS.extendedOptions;
+            const layout = C_LAYOUTS.options;
             const OPTIONS_SIZE = layout.size;
             const optionsPtr = module._malloc(OPTIONS_SIZE);
             let scorerOptionsPtr = 0;
@@ -215,33 +393,15 @@ export class Suzume {
                 // _malloc hands back uninitialized heap, so seed the struct with the C
                 // defaults before overriding fields. Every field below is written today,
                 // but a field added to the C struct would otherwise be read as garbage.
-                module._suzume_init_extended_options(optionsPtr);
+                module._suzume_init_options(optionsPtr);
                 const heap = heapBytes(module);
-                const selectedMode = options.mode ?? EXTENDED_OPTION_DEFAULTS.mode;
-                const modeValue = ANALYSIS_MODE_CODES[selectedMode];
-                if (modeValue === undefined) {
-                    throw new Error(`Invalid Suzume mode: ${String(options.mode)}`);
-                }
-                heap[optionsPtr + layout.mode] = modeValue;
-                for (const field of EXTENDED_BOOL_FIELDS) {
-                    heap[optionsPtr + layout[field]] =
-                        (options[field] ?? EXTENDED_OPTION_DEFAULTS[field]) ? 1 : 0;
-                }
-                if (options.scorerOptions !== undefined) {
-                    const scorerJson = typeof options.scorerOptions === 'string'
-                        ? options.scorerOptions
-                        : // JSON.stringify escapes a lone surrogate as ASCII, so check each key and string first.
-                            JSON.stringify(options.scorerOptions, (key, value) => {
-                                assertWellFormedUtf16(key);
-                                if (typeof value === 'string') {
-                                    assertWellFormedUtf16(value);
-                                }
-                                return value;
-                            });
+                heap[optionsPtr + layout.mode] = mode;
+                writeBoolFields(heap, optionsPtr, layout, EXTENDED_BOOL_FIELDS, options, EXTENDED_OPTION_DEFAULTS);
+                if (scorerJson !== null) {
                     scorerOptionsPtr = allocUtf8(module, scorerJson).pointer;
                     module.HEAPU32[(optionsPtr + layout.scorerOptionsJson) >> 2] = scorerOptionsPtr;
                 }
-                handle = module._suzume_create_with_extended_options(optionsPtr);
+                handle = module._suzume_create_with_options(optionsPtr);
             }
             finally {
                 if (scorerOptionsPtr !== 0) {
@@ -255,51 +415,53 @@ export class Suzume {
             handle = module._suzume_create();
         }
         if (handle === 0) {
-            const message = module.UTF8ToString(module._suzume_last_error());
-            throw new SuzumeError(message
-                ? `Failed to create Suzume instance: ${message}`
-                : 'Failed to create Suzume instance', module._suzume_last_error_code());
+            throw nativeError(module, 'create');
         }
         return new Suzume(module, handle);
     }
     /**
      * Analyze Japanese text into morphemes
      *
-     * @param text - UTF-8 encoded Japanese text
-     * @returns Array of morphemes
+     * @param text - Japanese text
+     * @returns The morphemes, in text order
+     * @throws {SuzumeError} InvalidInput for a non-string or an unpaired surrogate,
+     *   or after {@link destroy}
      */
     analyze(text) {
         return this.analyzeWithNormalizedText(text).morphemes;
     }
-    /** Current analysis mode for this instance. */
+    /**
+     * Current analysis mode for this instance.
+     *
+     * @throws {SuzumeError} InvalidInput for a name other than normal, search or
+     *   split, or after {@link destroy}
+     */
     get mode() {
-        this.ensureAlive();
+        this.ensureAlive('mode');
         const mode = ANALYSIS_MODE_NAMES[this.module._suzume_mode(this.handle)];
         if (mode === undefined) {
-            throw this.nativeError('mode query failed');
+            throw nativeError(this.module, 'mode');
         }
         return mode;
     }
     /** Change analysis mode without reloading dictionaries. */
     set mode(value) {
-        this.ensureAlive();
-        const mode = ANALYSIS_MODE_CODES[value];
-        if (mode === undefined) {
-            throw new Error(`Invalid Suzume mode: ${String(value)}`);
-        }
-        if (this.module._suzume_set_mode(this.handle, mode) !== 1) {
-            throw this.nativeError('mode change failed');
+        this.ensureAlive('mode');
+        if (this.module._suzume_set_mode(this.handle, modeCode('mode', value)) !== 1) {
+            throw nativeError(this.module, 'mode');
         }
     }
     /**
      * Analyze text and return the exact normalized text used for offsets.
+     *
+     * @throws {SuzumeError} as {@link analyze}
      */
     analyzeWithNormalizedText(text) {
-        this.ensureAlive();
-        return this.withUtf8String(text, (textPtr, textByteLength) => {
+        this.ensureAlive('analyze');
+        return this.withUtf8String('analyze', 'text', text, (textPtr, textByteLength) => {
             const resultPtr = this.module._suzume_analyze_n(this.handle, textPtr, textByteLength);
             if (resultPtr === 0) {
-                throw this.nativeError('analyze failed');
+                throw nativeError(this.module, 'analyze');
             }
             try {
                 return this.parseResult(resultPtr);
@@ -312,15 +474,31 @@ export class Suzume {
     /**
      * Generate tags from Japanese text
      *
-     * @param text - UTF-8 encoded Japanese text
-     * @param options - Optional tag generation options
-     * @returns Array of tag entries with POS information
+     * @param text - Japanese text
+     * @param options - Optional tag generation options; unknown keys are ignored
+     * @returns The tags with their POS labels
+     * @throws {SuzumeError} InvalidInput for an invalid text or option, or after
+     *   {@link destroy}
      */
     generateTags(text, options) {
-        this.ensureAlive();
-        return this.withUtf8String(text, (textPtr, textByteLength) => {
+        this.ensureAlive('generate_tags');
+        let posFilter = 0;
+        let minLength = TAG_OPTION_DEFAULTS.minLength;
+        let maxTags = TAG_OPTION_DEFAULTS.maxTags;
+        if (options) {
+            posFilter = tagPosFilter(options.posFilter);
+            if (options.minLength !== undefined) {
+                minLength = sizeOption('generate_tags', 'minLength', options.minLength);
+            }
+            if (options.maxTags !== undefined) {
+                maxTags = sizeOption('generate_tags', 'maxTags', options.maxTags);
+            }
+            for (const field of TAG_BOOL_FIELDS) {
+                booleanOption('generate_tags', field, options[field]);
+            }
+        }
+        return this.withUtf8String('generate_tags', 'text', text, (textPtr, textByteLength) => {
             if (options) {
-                const posFilter = resolveTagPosFilter(options);
                 const optionsPtr = this.module._malloc(C_LAYOUTS.tagOptions.size);
                 try {
                     // Same reason as create(): seed the C defaults into freshly malloc'd
@@ -330,14 +508,9 @@ export class Suzume {
                     const heapU8 = heapBytes(this.module);
                     const layout = C_LAYOUTS.tagOptions;
                     heapU8[optionsPtr + layout.posFilter] = posFilter & 0xff;
-                    heapU32[(optionsPtr + layout.minLength) >> 2] =
-                        options.minLength ?? TAG_OPTION_DEFAULTS.minLength;
-                    heapU32[(optionsPtr + layout.maxTags) >> 2] =
-                        options.maxTags ?? TAG_OPTION_DEFAULTS.maxTags;
-                    for (const field of TAG_BOOL_FIELDS) {
-                        heapU8[optionsPtr + layout[field]] =
-                            (options[field] ?? TAG_OPTION_DEFAULTS[field]) ? 1 : 0;
-                    }
+                    heapU32[(optionsPtr + layout.minLength) >> 2] = minLength;
+                    heapU32[(optionsPtr + layout.maxTags) >> 2] = maxTags;
+                    writeBoolFields(heapU8, optionsPtr, layout, TAG_BOOL_FIELDS, options, TAG_OPTION_DEFAULTS);
                     return this.consumeTags(this.module._suzume_generate_tags_with_options_n(this.handle, textPtr, textByteLength, optionsPtr));
                 }
                 finally {
@@ -348,105 +521,95 @@ export class Suzume {
         });
     }
     /**
-     * Load user dictionary from string data
+     * Add entries from tab-separated dictionary text. Loads are additive; a
+     * failed load leaves earlier dictionaries installed.
      *
-     * @param data - Dictionary data in current TSV format (legacy CSV is also accepted)
-     * @returns true on success
+     * @param data - Rows of `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`
+     * @returns The number of installed entries (always at least 1)
+     * @throws {SuzumeError} with the native code and text when the source cannot
+     *   be loaded (an empty or entry-less source included), InvalidInput for a
+     *   non-string, or after {@link destroy}
      */
     loadUserDictionary(data) {
-        return this.loadUserDictionaryCount(data) > 0;
-    }
-    /**
-     * Load user dictionary and return the number of installed expanded entries.
-     */
-    loadUserDictionaryCount(data) {
-        this.ensureAlive();
-        return this.withUtf8String(data, (dataPtr, dataByteLength) => this.module._suzume_load_user_dict_count(this.handle, dataPtr, dataByteLength));
-    }
-    /**
-     * Load user dictionary from string data, throwing with C API details on failure.
-     *
-     * @param data - Dictionary data in current TSV format (legacy CSV is also accepted)
-     */
-    loadUserDictionaryOrThrow(data) {
-        if (!this.loadUserDictionary(data)) {
-            throw this.nativeError('user dictionary load failed');
+        this.ensureAlive('load_user_dictionary');
+        const installed = this.withUtf8String('load_user_dictionary', 'dictionary', data, (dataPtr, dataByteLength) => this.module._suzume_load_user_dictionary(this.handle, dataPtr, dataByteLength));
+        if (installed === 0) {
+            throw nativeError(this.module, 'load_user_dictionary');
         }
+        return installed;
     }
     /**
-     * Load binary dictionary from buffer data (as user dictionary)
+     * Add a compiled binary dictionary (.dic) as a user dictionary.
      *
-     * @param data - Binary dictionary data (.dic format)
-     * @returns true on success
+     * @param data - Binary dictionary bytes
+     * @returns The number of installed entries (always at least 1)
+     * @throws {SuzumeError} DictionaryLoadFailed with the native text when the
+     *   bytes cannot be loaded, InvalidInput for a non-Uint8Array, or after
+     *   {@link destroy}
      */
     loadBinaryDictionary(data) {
-        this.ensureAlive();
+        this.ensureAlive('load_binary_dictionary');
+        if (!(data instanceof Uint8Array)) {
+            throw invalidInput('load_binary_dictionary', `invalid dictionary: ${renderValue(data)} (expected binary data)`);
+        }
         const dataPtr = this.module._malloc(data.byteLength);
+        let installed;
         try {
             heapBytes(this.module).set(data, dataPtr);
-            return this.module._suzume_load_binary_dict(this.handle, dataPtr, data.byteLength) === 1;
+            installed = this.module._suzume_load_binary_dictionary(this.handle, dataPtr, data.byteLength);
         }
         finally {
             this.module._free(dataPtr);
         }
-    }
-    /**
-     * Load binary dictionary from buffer data, throwing with C API details on failure.
-     *
-     * @param data - Binary dictionary data (.dic format)
-     */
-    loadBinaryDictionaryOrThrow(data) {
-        if (!this.loadBinaryDictionary(data)) {
-            throw this.nativeError('binary dictionary load failed');
+        if (installed === 0) {
+            throw nativeError(this.module, 'load_binary_dictionary');
         }
+        return installed;
     }
     /**
      * Remove caller-loaded dictionaries while retaining the bundled user dictionary.
+     *
+     * @throws {SuzumeError} after {@link destroy}
      */
     clearUserDictionaries() {
-        this.ensureAlive();
+        this.ensureAlive('clear_user_dictionaries');
         if (this.module._suzume_clear_user_dictionaries(this.handle) !== 1) {
-            throw this.nativeError('dictionary clear failed');
+            throw nativeError(this.module, 'clear_user_dictionaries');
         }
     }
     /**
-     * Get Suzume version string
+     * Current WebAssembly linear-memory size in bytes.
+     *
+     * @throws {SuzumeError} after {@link destroy}
      */
-    get version() {
-        const versionPtr = this.module._suzume_version();
-        return this.module.UTF8ToString(versionPtr);
-    }
-    /**
-     * Last C API error for this thread, or empty string if the last C API call succeeded.
-     */
-    get lastError() {
-        return this.module.UTF8ToString(this.module._suzume_last_error());
-    }
-    /** Stable native error category for the last failed C ABI call. */
-    get lastErrorCode() {
-        return this.module._suzume_last_error_code();
-    }
-    /** Current WebAssembly linear-memory size in bytes. */
     wasmMemoryBytes() {
-        this.ensureAlive();
+        this.ensureAlive('wasm_memory_bytes');
         return this.module.HEAPU32.buffer.byteLength;
     }
-    /** Dictionary-loading, parsing, and scorer-configuration diagnostics. */
+    /**
+     * Dictionary-loading, parsing, and scorer-configuration diagnostics; empty when there are none.
+     *
+     * @throws {SuzumeError} after {@link destroy}
+     */
     get dictionaryWarnings() {
-        this.ensureAlive();
+        this.ensureAlive('dictionary_warnings');
         const count = this.module._suzume_dictionary_warning_count(this.handle);
         const warnings = [];
         for (let idx = 0; idx < count; idx++) {
-            const warningPtr = this.module._suzume_dictionary_warning(this.handle, idx);
-            if (warningPtr !== 0) {
-                warnings.push(this.module.UTF8ToString(warningPtr));
+            const warning = nativeString(this.module, this.module._suzume_dictionary_warning(this.handle, idx));
+            if (warning !== undefined) {
+                warnings.push(warning);
             }
         }
         return warnings;
     }
-    /** Whether the bundled L2 core dictionary is loaded. */
+    /**
+     * Whether the bundled L2 core dictionary is loaded.
+     *
+     * @throws {SuzumeError} after {@link destroy}
+     */
     get hasCoreDictionary() {
-        this.ensureAlive();
+        this.ensureAlive('has_core_dictionary');
         return this.module._suzume_has_core_dictionary(this.handle) === 1;
     }
     /**
@@ -461,15 +624,18 @@ export class Suzume {
             this.cleanupRef.handle = 0;
         }
     }
-    ensureAlive() {
+    ensureAlive(operation) {
         if (this.handle === 0) {
-            throw new Error('Suzume instance has been destroyed');
+            throw new SuzumeError(RELEASED_MESSAGE, ErrorCode.InvalidInput, { operation });
         }
     }
-    withUtf8String(value, operation) {
-        const { pointer, byteLength } = allocUtf8(this.module, value);
+    /** Validate `value` as the string argument `name`, then pass it to `body` as UTF-8. */
+    withUtf8String(operation, name, value, body) {
+        const text = stringArgument(operation, name, value);
+        assertWellFormedUtf16(operation, name, text);
+        const { pointer, payloadByteLength } = allocUtf8(this.module, text);
         try {
-            return operation(pointer, byteLength - 1);
+            return body(pointer, payloadByteLength);
         }
         finally {
             this.module._free(pointer);
@@ -477,10 +643,10 @@ export class Suzume {
     }
     consumeTags(tagsPtr) {
         if (tagsPtr === 0) {
-            throw this.nativeError('tag generation failed');
+            throw nativeError(this.module, 'generate_tags');
         }
         try {
-            return this.parseTags(tagsPtr);
+            return decodeTags(this.module, tagsPtr, (code) => this.posLabel(code));
         }
         finally {
             this.module._suzume_tags_free(tagsPtr);
@@ -488,14 +654,14 @@ export class Suzume {
     }
     // Parse suzume_result_t structure from WASM memory
     parseResult(resultPtr) {
-        return decodeAnalysisResult(this.module, resultPtr, (code) => this.conjugationTypeLabel(code), (code) => this.conjugationFormLabel(code), (code) => this.extendedPosLabel(code), (code) => this.posLabel(code));
-    }
-    // Parse suzume_tags_t structure from WASM memory
-    parseTags(tagsPtr) {
-        return decodeTags(this.module, tagsPtr, (code) => this.posLabel(code));
+        return decodeAnalysisResult(this.module, resultPtr, (code) => this.conjugationTypeLabel(code), (code) => this.conjugationFormLabel(code), (code) => this.extendedPosLabel(code), (code) => this.posLabel(code), (code) => this.posJapaneseLabel(code));
     }
     posLabel(code) {
+        // The native table holds exactly the PosLabel members, and 'OTHER' for any other code.
         return this.cachedLabel(this._posLabels, this.module._suzume_pos_label, code, 'OTHER');
+    }
+    posJapaneseLabel(code) {
+        return this.cachedLabel(this._posJapaneseLabels, this.module._suzume_pos_label_ja, code, 'その他');
     }
     conjugationTypeLabel(code) {
         return this.cachedLabel(this._conjugationTypeLabels, this.module._suzume_conjugation_type_label, code, null);
@@ -511,19 +677,18 @@ export class Suzume {
         if (cached !== undefined) {
             return cached;
         }
-        const labelPtr = nativeLabel(code);
-        const label = labelPtr === 0 ? fallback : this.module.UTF8ToString(labelPtr);
+        const native = nativeString(this.module, nativeLabel(code));
+        const label = native === undefined ? fallback : native;
         cache.set(code, label);
         return label;
     }
-    nativeError(action) {
-        return new SuzumeError(`Suzume ${action}: ${this.lastError || 'unknown error'}`, this.lastErrorCode);
-    }
 }
-// Default export
-export default Suzume;
-/** Return the package version without creating an analyzer handle. */
+/**
+ * Return the package version without creating an analyzer handle.
+ *
+ * @throws {SuzumeError} Internal when the WASM module fails to load
+ */
 export async function version(options) {
-    const module = await instantiateModule(options?.wasmPath, options?.freshWasmModule === true);
-    return module.UTF8ToString(module._suzume_version());
+    const module = await loadModule('version', options?.wasmPath, options?.freshWasmModule === true);
+    return readVersion(module);
 }
