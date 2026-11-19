@@ -25,6 +25,7 @@ Suzume 0.10.0 changes the public interface of every binding at once, and none of
 | `suzume.version` getter | `await version()` | One way to read the version |
 | `loadUserDictionary()` returns `boolean`; `loadUserDictionaryCount()`; `loadUserDictionaryOrThrow()` | `loadUserDictionary(tsv): number` returns the installed entry count and throws `SuzumeError` on failure | One loader per format, and a failure is always an error |
 | `loadBinaryDictionary()` returns `boolean`; `loadBinaryDictionaryOrThrow()` | `loadBinaryDictionary(bytes): number`, same contract | Same as the text loader |
+| `loadUserDictionary()` takes a string | It takes a string or a `Uint8Array`; non-UTF-8 bytes fail with `Dictionary entry is not valid UTF-8 at line N` (`ErrorCode.Parse`), and any other value throws `invalid dictionary: <value> (expected a string or binary data)` | A file read as bytes reaches the library unchanged |
 | `lastError`, `lastErrorCode` | Removed; read `error.message` and `error.code` from the thrown `SuzumeError` | Errors are thrown, so there is no last-error state |
 | `TagOptions.pos` | Removed; use `posFilter` | One name for the filter |
 | `posFilter: ['noun', 'adjective']` | `posFilter: ['NOUN', 'ADJ']`, or a single name: `posFilter: 'NOUN'` | Same labels as `Morpheme.pos` |
@@ -34,6 +35,7 @@ Suzume 0.10.0 changes the public interface of every binding at once, and none of
 | Native failures throw `Suzume analyze failed: <native text>` | The message is the native text unchanged; `SuzumeError.operation` names the call (`create`, `analyze`, `generate_tags`, `load_user_dictionary`, …) | Text stays identical across bindings; branch on `code` and `operation` |
 | Invalid options throw a plain `Error`; an unpaired surrogate throws `SuzumeError` with `InvalidUtf8` | `SuzumeError` with `code === ErrorCode.InvalidInput`, for example `invalid mode: "fast" (expected one of: normal, search, split)` | One error type for bad input, with the same text as Python; `instanceof SuzumeError` now also catches these, so check `code` |
 | Boolean options are coerced by truthiness | A non-boolean value throws `invalid <name>: <value> (expected a boolean)` | `preserveVu: "false"` no longer means `true` |
+| A `scorerOptions` object holding `NaN`, `±Infinity` or `undefined` is rewritten by `JSON.stringify` | Throws `invalid scorer_options: not serializable as JSON`, at any depth; a malformed JSON string fails with `ErrorCode.Parse`, operation `create` | A value the library cannot read is an error, not a silent `null` |
 | Use after `destroy()` throws a plain `Error('Suzume instance has been destroyed')` | `SuzumeError`, `InvalidInput`, `Suzume instance has been released` | Catchable like every other failure |
 | A WASM load failure rejects with the loader's own error | Rejects with `SuzumeError` (code `Internal`, operation `create`); the loader's error is `cause` | `Suzume.create()` rejects with one error type |
 | `ErrorCode` is a TypeScript `enum`; `ErrorCode[1]` returns a name | `ErrorCode` is a const object; reverse lookup is gone; `ErrorCode.Unknown = 255` is added | `ErrorCode.InvalidUtf8` keeps working; 255 marks a native code the binding does not know |
@@ -47,12 +49,15 @@ New: `RuntimeOptions { wasmPath?, freshWasmModule? }` is a named type (`create(o
 |--------|-------|-----|
 | `load_user_dict()` | `load_user_dictionary()`, returns the installed entry count | Full noun, as in every binding |
 | `load_binary_dict()` returns `None` | `load_binary_dictionary()`, returns the installed entry count | Same contract as the text loader |
+| `load_user_dict()` takes a `str` | `load_user_dictionary()` takes `str`, `bytes`, `bytearray` or `memoryview`; non-UTF-8 bytes raise `SuzumeError` (`PARSE`, `Dictionary entry is not valid UTF-8 at line N`), and any other value raises `ValueError` `invalid dictionary: <value> (expected a string or binary data)` | Bytes reach the library unchanged |
 | `use_lemma` | `use_base_form` | One term for the base form |
 | `skip_user_dictionary` | `skip_bundled_user_dictionary` | The option skips only the bundled `user.dic` |
 | `pos_filter` takes an `int` bitmask or names; default `0` | Names only: a `str`, or a `list`, `tuple`, `set` or `frozenset` of `str`; default `None` | Same labels as `Morpheme.pos`; `pos_filter=0` is now invalid |
 | Invalid mode, POS name or size raises `ValueError` with a Python repr list | `ValueError` with the shared text, for example `invalid min_length: 2.5 (expected an integer from 0 to 4294967295)` | Same text as npm |
 | An unpaired surrogate raises `SuzumeError(INVALID_UTF8)` | Raises `ValueError` | Bad input is a `ValueError`; `except SuzumeError` no longer catches it |
 | Size options reject floats; boolean options accept any value | Integral floats such as `2.0` are accepted; non-booleans are rejected | Same accepted values as npm |
+| Options are checked in no fixed order, and a `set` passed as `pos_filter` is checked in hash order | The released check comes first, then the text, then the options in C struct field order, as in npm; a `set` is checked in sorted order | The reported option does not depend on argument or hash order |
+| An installed wheel can read dictionaries from `SUZUME_DATA_DIR` or `~/.suzume` | It loads only its bundled dictionaries from the package directory; there is no `data_directory` argument | The installed package behaves the same on every machine |
 | Use after `close()` raises `SuzumeError(INTERNAL, "...closed")` | `SuzumeError(INVALID_INPUT, "Suzume instance has been released")` | Calling a closed instance is a caller error, not an internal one |
 | `analyze()`, `generate_tags()`, `AnalysisResult.morphemes` and `dictionary_warnings` return `list` | They return `tuple` | Results are immutable values |
 | Result dataclasses accept positional arguments and carry `__dict__` | Frozen, slotted and keyword-only: `Tag("x", "NOUN")`, `__dict__` access and attributes added in subclasses fail | Smaller objects with a fixed shape |
@@ -108,6 +113,8 @@ The Python `suzume` command and the native `suzume-cli` use the same flags. A fl
 | `--tag-keep-duplicates` | `--tag-no-remove-duplicates` | Follows `remove_duplicates` |
 | `--tag-use-surface` | `--tag-no-use-base-form` | Follows `use_base_form` |
 | `--tag-pos noun` | `--tag-pos-filter NOUN` (repeatable, exact labels) | Follows `pos_filter` and its labels |
+| A value-taking option consumes the next argument even when it is a flag | A next argument that begins with `-` and is longer than one character is not a value: `missing value for <option>`, exit 2; pass such a value as `--option=value` (a bare `-` is still a value) | `-d --mode search` should not load a file named `--mode` |
+| `--tag-min-length` and `--tag-max-tags` take any integer | `0` to `4294967295`; a larger value exits 2 with `invalid --tag-min-length value: X` (or `--tag-max-tags`) | Same range as the binding options |
 | `-f morpheme` | Removed; the default format is `tsv`, which prints the same columns | Two names for one format |
 | JSON key `lemma` | `base_form`; `pos_ja`, `conj_type` and `conj_form` are added (`null` when absent) | JSON keys match the binding field names |
 | A `--tag-*` flag with a format other than `tags` is ignored | `analyze` exits 2 with `<prog>: error: --tag-* options require -f tags` | A flag that does nothing is a usage error |
@@ -116,12 +123,21 @@ The Python `suzume` command and the native `suzume-cli` use the same flags. A fl
 | A dictionary that fails to load prints a CLI-specific message | `<prog>: error: failed to load dictionary: <path>: <native text>`, exit 1 | One message shape in both tools |
 | Native `--version` prints a second description line | One line: `<prog> <version>` | Same output in both tools |
 | Python `suzume --version extra` and `suzume version extra` exit 2 | They print the version and exit 0, as `suzume-cli` does; a usage error elsewhere on the line still exits 2 first | Same parsing in both tools |
+| Python `suzume` reads a command word anywhere among the operands | Only the first operand is a command word: `suzume version` prints the version, `suzume 東京 version` analyzes `東京 version` | Text that contains a command word stays text |
+| Python `suzume -d FILE` decodes the file before loading it | It passes the bytes to the library, so a non-UTF-8 file reports `failed to load dictionary: FILE: Dictionary entry is not valid UTF-8 at line N`, exit 1 | Same message as `suzume-cli` |
+| The two CLIs word their help differently | Both print the same option table, Output Formats list and notes for every shared flag; `suzume-cli` adds its developer flags and its Commands, Examples and Environment sections | One description per flag |
 | Python `suzume` accepts attached short values such as `-dPATH` and `-fjson` | Unknown option, exit 2; write `-d PATH` and `-f json`, or `--dictionary=PATH` (long options keep `--option=value`) | Same parsing in both tools |
 | Invalid values report `(expected normal, search, or split)` | `invalid mode: fast (expected one of: normal, search, split)`; `-f` and `--tag-pos-filter` use the same shape | Same wording as the binding option errors |
 | `suzume-cli` messages after `error:`, `warning:` or `info:` start with a capital letter | They start lowercase, for example `info: loaded dictionary: PATH` | One style for every message |
 | The native CLI does not print warnings for a `-d` file; the Python CLI fills `-f chasen` conjugation columns whenever a token has them | Both print dictionary warnings after each `-d` load; `-f chasen` fills the conjugation columns only for `VERB`, `ADJ` and `AUX` and prints `*` otherwise | Both tools produce the same output, and chasen readers take `*` as non-conjugating |
 
-`suzume-cli dict --interactive` is now accepted as the long form of `dict -i`.
+`suzume-cli` subcommands also change:
+
+- `dict interactive` and `dict edit` are removed and exit 2 with `unknown dict subcommand: X`; use `dict -i` or its long form `dict --interactive`.
+- A usage error in `test`, `dict` or `dict compile` exits 2 instead of 1. I/O failures, parse and compile failures and a refusal to overwrite a file still exit 1.
+- Value errors name the flag: `invalid --pos value: X`, `invalid --limit value: X`, `invalid --iterations value: X` (also `--samples` and `--warmup`). The positional POS of interactive `add` and `update` keeps `invalid POS: X`.
+- `dict list`, the interactive `list` and `test benchmark` accept `--pos NOUN`, `--limit 10` and `--iterations 1000` as well as the `=` form.
+- The missing-value rule above also holds in `test` and `dict`: write `--expect=-tag`, since `--expect -tag` exits 2 with `missing value for --expect`.
 
 ## Dictionary files
 

@@ -25,6 +25,7 @@ Suzume 0.10.0 では、すべてのバインディングの公開インターフ
 | `suzume.version` ゲッター | `await version()` | バージョンの取得方法を 1 つにするため |
 | `boolean` を返す `loadUserDictionary()`、`loadUserDictionaryCount()`、`loadUserDictionaryOrThrow()` | `loadUserDictionary(tsv): number`。登録したエントリ数を返し、失敗時は `SuzumeError` を投げる | 形式ごとに読み込みメソッドを 1 つにし、失敗を必ずエラーにするため |
 | `boolean` を返す `loadBinaryDictionary()`、`loadBinaryDictionaryOrThrow()` | `loadBinaryDictionary(bytes): number`。テキスト版と同じ契約 | テキスト版と揃えるため |
+| `loadUserDictionary()` は文字列だけを受け取る | 文字列か `Uint8Array` を受け取る。UTF-8 でないバイト列は `Dictionary entry is not valid UTF-8 at line N`（`ErrorCode.Parse`）で失敗し、それ以外の値は `invalid dictionary: <value> (expected a string or binary data)` を投げる | バイト列として読んだファイルをそのままライブラリに渡せるようにするため |
 | `lastError`、`lastErrorCode` | 削除。投げられた `SuzumeError` の `error.message` と `error.code` を読む | エラーは例外で届くので、直前のエラー状態を持たないため |
 | `TagOptions.pos` | 削除。`posFilter` を使う | フィルターの名前を 1 つにするため |
 | `posFilter: ['noun', 'adjective']` | `posFilter: ['NOUN', 'ADJ']`、または単独の名前 `posFilter: 'NOUN'` | `Morpheme.pos` と同じラベルを使うため |
@@ -34,6 +35,7 @@ Suzume 0.10.0 では、すべてのバインディングの公開インターフ
 | ネイティブ側の失敗で `Suzume analyze failed: <native text>` を投げる | メッセージはネイティブの文のまま。呼び出し名は `SuzumeError.operation`（`create`、`analyze`、`generate_tags`、`load_user_dictionary` など）で分かる | 文面をバインディング間で揃え、分岐は `code` と `operation` で行うため |
 | 不正なオプションは通常の `Error`、対になっていないサロゲートは `InvalidUtf8` の `SuzumeError` を投げる | `code === ErrorCode.InvalidInput` の `SuzumeError`。例：`invalid mode: "fast" (expected one of: normal, search, split)` | 不正な入力のエラー型を 1 つにし、文面を Python と揃えるため。`instanceof SuzumeError` でこれらも捕まるので、`code` を確認する |
 | 真偽値オプションを真偽性で変換する | 真偽値以外は `invalid <name>: <value> (expected a boolean)` を投げる | `preserveVu: "false"` が `true` として扱われないようにするため |
+| `NaN`、`±Infinity`、`undefined` を含む `scorerOptions` オブジェクトは `JSON.stringify` で書き換えられる | どの深さにあっても `invalid scorer_options: not serializable as JSON` を投げる。不正な JSON 文字列は `ErrorCode.Parse`（操作 `create`）で失敗する | ライブラリが読めない値は、黙って `null` にせずエラーにするため |
 | `destroy()` 後の呼び出しで通常の `Error('Suzume instance has been destroyed')` を投げる | `SuzumeError`、`InvalidInput`、`Suzume instance has been released` | ほかの失敗と同じように捕まえられるようにするため |
 | WASM の読み込みに失敗するとローダー自身のエラーで reject する | `SuzumeError`（コード `Internal`、operation `create`）で reject し、元のエラーを `cause` に入れる | `Suzume.create()` が reject するエラー型を 1 つにするため |
 | `ErrorCode` が TypeScript の `enum` で、`ErrorCode[1]` で名前を引ける | `ErrorCode` は const オブジェクト。逆引きはできない。`ErrorCode.Unknown = 255` を追加 | `ErrorCode.InvalidUtf8` はそのまま使える。255 はバインディングが知らないネイティブコードを表す |
@@ -47,12 +49,15 @@ Suzume 0.10.0 では、すべてのバインディングの公開インターフ
 |--------|--------|------|
 | `load_user_dict()` | `load_user_dictionary()`。登録したエントリ数を返す | ほかのバインディングと同じく名詞を省略しないため |
 | `None` を返す `load_binary_dict()` | `load_binary_dictionary()`。登録したエントリ数を返す | テキスト版と同じ契約にするため |
+| `load_user_dict()` は `str` だけを受け取る | `load_user_dictionary()` は `str`、`bytes`、`bytearray`、`memoryview` を受け取る。UTF-8 でないバイト列は `SuzumeError`（`PARSE`、`Dictionary entry is not valid UTF-8 at line N`）、それ以外の値は `ValueError` `invalid dictionary: <value> (expected a string or binary data)` になる | バイト列をそのままライブラリに渡せるようにするため |
 | `use_lemma` | `use_base_form` | 原形を指す用語を 1 つにするため |
 | `skip_user_dictionary` | `skip_bundled_user_dictionary` | 読み飛ばすのは同梱の `user.dic` だけだから |
 | `pos_filter` は `int` のビットマスクか名前を受け付け、既定値は `0` | 名前のみ。`str`、または `str` の `list`、`tuple`、`set`、`frozenset`。既定値は `None` | `Morpheme.pos` と同じラベルを使うため。`pos_filter=0` は不正になる |
 | 不正なモード、品詞名、サイズで、Python の repr を並べた `ValueError` を送出する | 共通の文面の `ValueError`。例：`invalid min_length: 2.5 (expected an integer from 0 to 4294967295)` | npm と同じ文面にするため |
 | 対になっていないサロゲートで `SuzumeError(INVALID_UTF8)` を送出する | `ValueError` を送出する | 不正な入力は `ValueError` にするため。`except SuzumeError` では捕まらなくなる |
 | サイズオプションは浮動小数点数を拒否し、真偽値オプションは任意の値を受け付ける | `2.0` のような整数値の浮動小数点数を受け付け、真偽値以外を拒否する | npm と受け付ける値を揃えるため |
+| オプションを検査する順序が決まっておらず、`pos_filter` に渡した `set` はハッシュ順に検査される | 解放済みの検査、テキスト、C 構造体のフィールド順のオプションの順に検査する（npm と同じ）。`set` はソート順に検査する | 報告されるオプションが引数やハッシュの順序に左右されないようにするため |
+| インストールした wheel が `SUZUME_DATA_DIR` や `~/.suzume` の辞書を読むことがある | パッケージディレクトリに同梱した辞書だけを読み込む。`data_directory` 引数はない | インストールしたパッケージがどの環境でも同じ動作をするようにするため |
 | `close()` 後の呼び出しで `SuzumeError(INTERNAL, "...closed")` を送出する | `SuzumeError(INVALID_INPUT, "Suzume instance has been released")` | 閉じたインスタンスの呼び出しは内部エラーではなく呼び出し側の誤りだから |
 | `analyze()`、`generate_tags()`、`AnalysisResult.morphemes`、`dictionary_warnings` が `list` を返す | `tuple` を返す | 結果を変更できない値にするため |
 | 結果の dataclass が位置引数を受け付け、`__dict__` を持つ | frozen、slots、キーワード専用。`Tag("x", "NOUN")`、`__dict__` へのアクセス、サブクラスで足した属性は失敗する | オブジェクトを小さくし、形を固定するため |
@@ -108,6 +113,8 @@ Python の `suzume` コマンドとネイティブの `suzume-cli` は同じフ�
 | `--tag-keep-duplicates` | `--tag-no-remove-duplicates` | `remove_duplicates` に合わせるため |
 | `--tag-use-surface` | `--tag-no-use-base-form` | `use_base_form` に合わせるため |
 | `--tag-pos noun` | `--tag-pos-filter NOUN`（複数指定可、ラベルは完全一致） | `pos_filter` とそのラベルに合わせるため |
+| 値を取るオプションは、次の引数がフラグでも値として取り込む | `-` で始まる 2 文字以上の次の引数は値として扱わず、`missing value for <option>` で終了コード 2。そうした値は `--option=value` で渡す（`-` だけは値として扱う） | `-d --mode search` で `--mode` という名前のファイルを読まないようにするため |
+| `--tag-min-length` と `--tag-max-tags` は任意の整数を受け付ける | `0` から `4294967295`。それより大きい値は `invalid --tag-min-length value: X`（または `--tag-max-tags`）で終了コード 2 | バインディングのオプションと範囲を揃えるため |
 | `-f morpheme` | 削除。既定の形式は `tsv` で、同じ列を出力する | 1 つの形式に 2 つの名前があったため |
 | JSON のキー `lemma` | `base_form`。`pos_ja`、`conj_type`、`conj_form` を追加（該当なしは `null`） | JSON のキーをバインディングのフィールド名に合わせるため |
 | `tags` 以外の形式で `--tag-*` フラグを指定しても無視される | `analyze` は `<prog>: error: --tag-* options require -f tags` を出して終了コード 2 で終わる | 効果のないフラグは使い方の誤りだから |
@@ -116,12 +123,21 @@ Python の `suzume` コマンドとネイティブの `suzume-cli` は同じフ�
 | 辞書の読み込みに失敗したときのメッセージが CLI ごとに違う | `<prog>: error: failed to load dictionary: <path>: <native text>`、終了コード 1 | 両ツールでメッセージの形を揃えるため |
 | ネイティブの `--version` が説明の行も出力する | `<prog> <version>` の 1 行 | 両ツールで同じ出力にするため |
 | Python の `suzume --version extra` と `suzume version extra` は終了コード 2 で終わる | `suzume-cli` と同じく、バージョンを出力して終了コード 0 で終わる。同じ行のほかの箇所に使い方の誤りがあれば、先にそちらで終了コード 2 になる | 両ツールで解析を揃えるため |
+| Python の `suzume` はオペランドのどこにあってもコマンド語として読む | コマンド語として読むのは最初のオペランドだけ。`suzume version` はバージョンを出力し、`suzume 東京 version` は `東京 version` を解析する | コマンド語を含むテキストをテキストとして扱うため |
+| Python の `suzume -d FILE` はファイルをデコードしてから読み込む | バイト列のままライブラリに渡すので、UTF-8 でないファイルは `failed to load dictionary: FILE: Dictionary entry is not valid UTF-8 at line N` で終了コード 1 | `suzume-cli` と同じメッセージにするため |
+| 2 つの CLI でヘルプの書き方が違う | 共通のフラグについては、どちらも同じオプション表、Output Formats の一覧、注記を出力する。`suzume-cli` は開発用フラグと Commands、Examples、Environment の節を加える | 1 つのフラグに 1 つの説明を使うため |
 | Python の `suzume` は `-dPATH` や `-fjson` のように短いオプションに値を続けて書ける | 未知のオプションとして終了コード 2。`-d PATH`、`-f json`、または `--dictionary=PATH` と書く（長いオプションは `--option=value` のまま使える） | 両ツールで解析を揃えるため |
 | 不正な値のエラーが `(expected normal, search, or split)` の形 | `invalid mode: fast (expected one of: normal, search, split)`。`-f` と `--tag-pos-filter` も同じ形 | バインディングのオプションエラーと同じ文言にするため |
 | `suzume-cli` の `error:`、`warning:`、`info:` に続くメッセージが大文字で始まる | 小文字で始まる。例：`info: loaded dictionary: PATH` | すべてのメッセージを同じ書き方にするため |
 | ネイティブ CLI は `-d` のファイルの警告を出さない。Python CLI は、`-f chasen` の活用列を値があれば常に埋める | どちらも `-d` の読み込みごとに辞書の警告を出す。`-f chasen` は `VERB`、`ADJ`、`AUX` のときだけ活用列を埋め、それ以外は `*` を出す | 両ツールで同じ出力にするため。chasen 形式の読み手は `*` を活用しない語として扱う |
 
-`suzume-cli dict --interactive` を `dict -i` の長い形として受け付けるようになります。
+`suzume-cli` のサブコマンドも次のように変わります。
+
+- `dict interactive` と `dict edit` は削除され、`unknown dict subcommand: X` で終了コード 2 になります。`dict -i` か、その長い形の `dict --interactive` を使ってください。
+- `test`、`dict`、`dict compile` の使い方の誤りは、終了コード 1 ではなく 2 になります。I/O の失敗、パースとコンパイルの失敗、ファイルの上書き拒否は引き続き 1 です。
+- 値のエラーはフラグ名を示します：`invalid --pos value: X`、`invalid --limit value: X`、`invalid --iterations value: X`（`--samples` と `--warmup` も同様）。対話モードの `add` と `update` の位置引数の品詞は `invalid POS: X` のままです。
+- `dict list`、対話モードの `list`、`test benchmark` は、`=` の形に加えて `--pos NOUN`、`--limit 10`、`--iterations 1000` も受け付けます。
+- 上の値の規則は `test` と `dict` にも当てはまります。`--expect -tag` は `missing value for --expect` で終了コード 2 になるので、`--expect=-tag` と書いてください。
 
 ## 辞書ファイル
 
