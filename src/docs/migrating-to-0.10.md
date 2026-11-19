@@ -113,7 +113,7 @@ The Python `suzume` command and the native `suzume-cli` use the same flags. A fl
 | `--tag-keep-duplicates` | `--tag-no-remove-duplicates` | Follows `remove_duplicates` |
 | `--tag-use-surface` | `--tag-no-use-base-form` | Follows `use_base_form` |
 | `--tag-pos noun` | `--tag-pos-filter NOUN` (repeatable, exact labels) | Follows `pos_filter` and its labels |
-| A value-taking option consumes the next argument even when it is a flag | A next argument that begins with `-` and is longer than one character is not a value: `missing value for <option>`, exit 2; pass such a value as `--option=value` (a bare `-` is still a value) | `-d --mode search` should not load a file named `--mode` |
+| A value-taking option consumes the next argument even when it is a flag | A next argument that begins with `-` and is longer than one character is not a value: `missing value for <option>`, exit 2; pass such a value with the long option as `--option=value` (a bare `-` is still a value) | `-d --mode search` should not load a file named `--mode` |
 | `--tag-min-length` and `--tag-max-tags` take any integer | `0` to `4294967295`; a larger value exits 2 with `invalid --tag-min-length value: X` (or `--tag-max-tags`) | Same range as the binding options |
 | `-f morpheme` | Removed; the default format is `tsv`, which prints the same columns | Two names for one format |
 | JSON key `lemma` | `base_form`; `pos_ja`, `conj_type` and `conj_form` are added (`null` when absent) | JSON keys match the binding field names |

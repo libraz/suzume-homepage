@@ -73,7 +73,7 @@ suzume --no-preserve-vu --preserve-symbols "ヴァイオリン、ビオラ"
 
 Currency and unit signs, arrows, technical marks, and emoji remain `OTHER` by default. `--preserve-symbols` adds punctuation-like tokens such as `、` and `。`.
 
-Long options that take a value accept both `--option value` and `--option=value`. A short option takes its value as a separate argument (`-d PATH`); an attached form such as `-dPATH` is an unknown option. A value-taking option never consumes a following argument that starts with `-` and is longer than one character: the command prints `suzume: error: missing value for <option as typed>` and exits with status 2. A bare `-` is a valid value. To pass a value that starts with a hyphen, use `--option=value`.
+Long options that take a value accept both `--option value` and `--option=value`. A short option takes its value as a separate argument (`-d PATH`); an attached form such as `-dPATH` is an unknown option. A value-taking option never consumes a following argument that starts with `-` and is longer than one character: the command prints `suzume: error: missing value for <option as typed>` and exits with status 2. A bare `-` is a valid value. To pass a value that starts with a hyphen, use the long option as `--option=value`.
 
 Run `suzume --help` for the current option summary. `suzume --version`, `suzume -v`, and `suzume version` each print one line, `suzume <version>`, and exit with status 0, even when other arguments follow. A usage error elsewhere on the line is reported first, with status 2.
 

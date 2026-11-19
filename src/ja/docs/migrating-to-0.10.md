@@ -113,7 +113,7 @@ Python の `suzume` コマンドとネイティブの `suzume-cli` は同じフ�
 | `--tag-keep-duplicates` | `--tag-no-remove-duplicates` | `remove_duplicates` に合わせるため |
 | `--tag-use-surface` | `--tag-no-use-base-form` | `use_base_form` に合わせるため |
 | `--tag-pos noun` | `--tag-pos-filter NOUN`（複数指定可、ラベルは完全一致） | `pos_filter` とそのラベルに合わせるため |
-| 値を取るオプションは、次の引数がフラグでも値として取り込む | `-` で始まる 2 文字以上の次の引数は値として扱わず、`missing value for <option>` で終了コード 2。そうした値は `--option=value` で渡す（`-` だけは値として扱う） | `-d --mode search` で `--mode` という名前のファイルを読まないようにするため |
+| 値を取るオプションは、次の引数がフラグでも値として取り込む | `-` で始まる 2 文字以上の次の引数は値として扱わず、`missing value for <option>` で終了コード 2。そうした値は長いオプションで `--option=value` と渡す（`-` だけは値として扱う） | `-d --mode search` で `--mode` という名前のファイルを読まないようにするため |
 | `--tag-min-length` と `--tag-max-tags` は任意の整数を受け付ける | `0` から `4294967295`。それより大きい値は `invalid --tag-min-length value: X`（または `--tag-max-tags`）で終了コード 2 | バインディングのオプションと範囲を揃えるため |
 | `-f morpheme` | 削除。既定の形式は `tsv` で、同じ列を出力する | 1 つの形式に 2 つの名前があったため |
 | JSON のキー `lemma` | `base_form`。`pos_ja`、`conj_type`、`conj_form` を追加（該当なしは `null`） | JSON のキーをバインディングのフィールド名に合わせるため |

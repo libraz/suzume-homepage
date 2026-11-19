@@ -176,7 +176,7 @@ suzume-cli -m split "API開発と高層ビル群"
 
 グローバルフラグとして `-v, --version` と `-h, --help` も使えます。`--format` や `--mode` に未対応の値を渡すと使い方エラー（終了コード `2`）になります（例: `suzume-cli: error: invalid mode: fast (expected one of: normal, search, split)`）。値を取る長いオプションは `--option=value` 形式でも指定できます（例: `--mode=search`、`--tag-min-length=1`）。
 
-値を取るオプションは、`-` で始まる 2 文字以上の次の引数を値として受け取りません。`suzume-cli: error: missing value for <入力したとおりのオプション名>` と出力して終了コード `2` で終わります（例: `--tag-max-tags -1` は `missing value for --tag-max-tags`）。`-` だけの引数は値として扱われます。`-` で始まる値を渡すには `--option=value` と書きます。
+値を取るオプションは、`-` で始まる 2 文字以上の次の引数を値として受け取りません。`suzume-cli: error: missing value for <入力したとおりのオプション名>` と出力して終了コード `2` で終わります（例: `--tag-max-tags -1` は `missing value for --tag-max-tags`）。`-` だけの引数は値として扱われます。`-` で始まる値を渡すには、長いオプションで `--option=value` と書きます。
 
 ### 環境変数
 

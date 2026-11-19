@@ -176,7 +176,7 @@ suzume-cli -m split "API開発と高層ビル群"
 
 The global `-v, --version` and `-h, --help` flags are also available. An unsupported `--format` or `--mode` value is a usage error (exit `2`), for example `suzume-cli: error: invalid mode: fast (expected one of: normal, search, split)`. Long options that take a value also accept the `--option=value` form, for example `--mode=search` or `--tag-min-length=1`.
 
-An option that takes a value never consumes a following argument that starts with `-` and is longer than one character. It stops with `suzume-cli: error: missing value for <option as typed>` and exit `2`, for example `missing value for --tag-max-tags` for `--tag-max-tags -1`. A bare `-` is a value. To pass a value that starts with `-`, write `--option=value`.
+An option that takes a value never consumes a following argument that starts with `-` and is longer than one character. It stops with `suzume-cli: error: missing value for <option as typed>` and exit `2`, for example `missing value for --tag-max-tags` for `--tag-max-tags -1`. A bare `-` is a value. To pass a value that starts with `-`, write it with the long option as `--option=value`.
 
 ### Environment Variables
 
