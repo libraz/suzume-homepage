@@ -1,0 +1,136 @@
+---
+title: "Suzume 0.10 への移行"
+description: "Suzume 0.10 の破壊的変更を npm、Python、C++、C ABI、両 CLI、辞書ファイルの順にまとめ、それぞれ旧形式、新形式、変更理由を示します。"
+---
+
+# 0.10 への移行
+
+Suzume 0.10 では、すべてのバインディングの公開インターフェースを一度に変更します。旧名は別名としても残りません。ほとんどは名前の変更なので、コンパイル時や import 時にエラーになります。[全サーフェス共通の変更](#全サーフェス共通の変更) にあるものは名前が同じまま動作が変わるので、先に確認してください。
+
+## 全サーフェス共通の変更
+
+| 変更前 | 変更後 | 理由 |
+|--------|--------|------|
+| 品詞フィルターに `PARTICLE`（または `AUX`）を指定しても、助詞（または助動詞）は既定で除外されるため何も返らない | フィルターで指定した品詞は返る。助詞と助動詞の除外は、フィルターで指定していない品詞にだけ適用される | 助詞を指定したフィルターは助詞を返すべきだから |
+| 品詞フィルター名 `noun`、`adjective`、`adverb`、`auxiliary` | `NOUN`、`VERB`、`ADJ`、`ADV`、`PARTICLE`、`AUX` のみ。大文字と小文字を区別し、旧名を渡すと呼び出し全体が失敗する | 出力に表示されるラベルでそのまま絞り込めるようにするため |
+| ネイティブのエラー文が `suzume_analyze: invalid UTF-8 input` のように C の関数名で始まる | 接頭辞を外し `invalid UTF-8 input` にする | 呼び出し側に見せるのは失敗の内容で、C の入口ではないため。判定にはエラーコードを使う |
+| 解放後の呼び出しのメッセージとコードがバインディングごとに違う | npm と Python で `Suzume instance has been released`、コード `InvalidInput` に統一 | 同じ状況には同じメッセージとコードを返すため |
+| オプション名やフラグ名の `lemma` と、修飾のない「user dictionary」 | 「base form」と「bundled user dictionary」 | 1 つの概念に 1 つの用語を使うため。原形と、パッケージに同梱された辞書を指す |
+
+## npm
+
+| 変更前 | 変更後 | 理由 |
+|--------|--------|------|
+| `import Suzume from '@libraz/suzume'` | `import { Suzume } from '@libraz/suzume'`。default export は削除 | import の書き方を 1 つにするため |
+| `suzume.version` ゲッター | `await version()` | バージョンの取得方法を 1 つにするため |
+| `boolean` を返す `loadUserDictionary()`、`loadUserDictionaryCount()`、`loadUserDictionaryOrThrow()` | `loadUserDictionary(tsv): number`。登録したエントリ数を返し、失敗時は `SuzumeError` を投げる | 形式ごとに読み込みメソッドを 1 つにし、失敗を必ずエラーにするため |
+| `boolean` を返す `loadBinaryDictionary()`、`loadBinaryDictionaryOrThrow()` | `loadBinaryDictionary(bytes): number`。テキスト版と同じ契約 | テキスト版と揃えるため |
+| `lastError`、`lastErrorCode` | 削除。投げられた `SuzumeError` の `error.message` と `error.code` を読む | エラーは例外で届くので、直前のエラー状態を持たないため |
+| `TagOptions.pos` | 削除。`posFilter` を使う | フィルターの名前を 1 つにするため |
+| `posFilter: ['noun', 'adjective']` | `posFilter: ['NOUN', 'ADJ']`、または単独の名前 `posFilter: 'NOUN'` | `Morpheme.pos` と同じラベルを使うため |
+| `useLemma` | `useBaseForm` | 原形を指す用語を 1 つにするため |
+| `skipUserDictionary` | `skipBundledUserDictionary` | 読み飛ばすのは同梱の `user.dic` だけで、読み込んだ辞書は有効なままだから |
+| ネイティブ側の失敗で `Suzume analyze failed: <native text>` を投げる | メッセージはネイティブの文のまま。呼び出し名は `SuzumeError.operation`（`create`、`analyze`、`generate_tags`、`load_user_dictionary` など）で分かる | 文面をバインディング間で揃え、分岐は `code` と `operation` で行うため |
+| 不正なオプションは通常の `Error`、対になっていないサロゲートは `InvalidUtf8` の `SuzumeError` を投げる | `code === ErrorCode.InvalidInput` の `SuzumeError`。例：`invalid mode: "fast" (expected one of: normal, search, split)` | 不正な入力のエラー型を 1 つにし、文面を Python と揃えるため。`instanceof SuzumeError` でこれらも捕まるので、`code` を確認する |
+| 真偽値オプションを真偽性で変換する | 真偽値以外は `invalid <name>: <value> (expected a boolean)` を投げる | `preserveVu: "false"` が `true` として扱われないようにするため |
+| `destroy()` 後の呼び出しで通常の `Error('Suzume instance has been destroyed')` を投げる | `SuzumeError`、`InvalidInput`、`Suzume instance has been released` | ほかの失敗と同じように捕まえられるようにするため |
+| WASM の読み込みに失敗するとローダー自身のエラーで reject する | `SuzumeError`（コード `Internal`、operation `create`）で reject し、元のエラーを `cause` に入れる | `Suzume.create()` が reject するエラー型を 1 つにするため |
+| `ErrorCode` が TypeScript の `enum` で、`ErrorCode[1]` で名前を引ける | `ErrorCode` は const オブジェクト。逆引きはできない。`ErrorCode.Unknown = 255` を追加 | `ErrorCode.InvalidUtf8` はそのまま使える。255 はバインディングが知らないネイティブコードを表す |
+| 結果の型が変更可能 | `readonly` フィールド、`readonly Morpheme[]`、`readonly Tag[]`（型レベルのみ） | 結果は値として扱うため。結果を書き換えるコードは型検査で失敗する |
+
+追加：`RuntimeOptions { wasmPath?, freshWasmModule? }` が名前付きの型になります（`create(options?: SuzumeOptions & RuntimeOptions)`、`version(options?: RuntimeOptions)`）。`AnalysisMode` が export され、`Morpheme.pos` と `Tag.pos` は `PosLabel` ユニオン型になります。
+
+## Python
+
+| 変更前 | 変更後 | 理由 |
+|--------|--------|------|
+| `load_user_dict()` | `load_user_dictionary()`。登録したエントリ数を返す | ほかのバインディングと同じく名詞を省略しないため |
+| `None` を返す `load_binary_dict()` | `load_binary_dictionary()`。登録したエントリ数を返す | テキスト版と同じ契約にするため |
+| `use_lemma` | `use_base_form` | 原形を指す用語を 1 つにするため |
+| `skip_user_dictionary` | `skip_bundled_user_dictionary` | 読み飛ばすのは同梱の `user.dic` だけだから |
+| `pos_filter` は `int` のビットマスクか名前を受け付け、既定値は `0` | 名前のみ。`str`、または `str` の `list`、`tuple`、`set`、`frozenset`。既定値は `None` | `Morpheme.pos` と同じラベルを使うため。`pos_filter=0` は不正になる |
+| 不正なモード、品詞名、サイズで、Python の repr を並べた `ValueError` を送出する | 共通の文面の `ValueError`。例：`invalid min_length: 2.5 (expected an integer from 0 to 4294967295)` | npm と同じ文面にするため |
+| 対になっていないサロゲートで `SuzumeError(INVALID_UTF8)` を送出する | `ValueError` を送出する | 不正な入力は `ValueError` にするため。`except SuzumeError` では捕まらなくなる |
+| サイズオプションは浮動小数点数を拒否し、真偽値オプションは任意の値を受け付ける | `2.0` のような整数値の浮動小数点数を受け付け、真偽値以外を拒否する | npm と受け付ける値を揃えるため |
+| `close()` 後の呼び出しで `SuzumeError(INTERNAL, "...closed")` を送出する | `SuzumeError(INVALID_INPUT, "Suzume instance has been released")` | 閉じたインスタンスの呼び出しは内部エラーではなく呼び出し側の誤りだから |
+| `analyze()`、`generate_tags()`、`AnalysisResult.morphemes`、`dictionary_warnings` が `list` を返す | `tuple` を返す | 結果を変更できない値にするため |
+| 結果の dataclass が位置引数を受け付け、`__dict__` を持つ | frozen、slots、キーワード専用。`Tag("x", "NOUN")`、`__dict__` へのアクセス、サブクラスで足した属性は失敗する | オブジェクトを小さくし、形を固定するため |
+
+追加：`SuzumeError.operation`、`ErrorCode.UNKNOWN = 255`、`suzume.__version__`。
+
+## C++
+
+| 変更前 | 変更後 | 理由 |
+|--------|--------|------|
+| `suzume::Tokenizer tokenizer;`／`Tokenizer(options)` と `valid()` | `auto tokenizer = suzume::Tokenizer::create(options);` が `Expected<Tokenizer>` を返す | 生成は失敗しうるので、失敗を結果に含めるため |
+| `analyze`、`analyzeWithNormalizedText`、`generateTags` は失敗時に空の結果を返す | `Expected<T>` を返す。`error()` は `Error { ErrorCode code; std::string message; std::string operation; }` を持つ | 空の結果と失敗を区別するため |
+| 静的メンバーの `Tokenizer::lastError()`／`lastErrorCode()` | 削除。`enum class ErrorCode` に `Unknown` を含む | エラーを共有状態ではなく結果と一緒に渡すため |
+| `bool` を返す `loadUserDictionary()`、`loadUserDictionaryCount()`、`bool` を返す `loadBinaryDictionary(ptr, size)`、`bool` を返す `clearUserDictionaries()` | `Expected<std::size_t> loadUserDictionary(std::string_view)`、`Expected<std::size_t> loadBinaryDictionary(std::string_view bytes)`、`Expected<void> clearUserDictionaries()` | 形式ごとに読み込みメソッドを 1 つにし、エントリ数を返すため |
+| `TagOptions::pos_filter` が `uint8_t` のビットマスク | `std::vector<TagPos>`。`enum class TagPos { Noun, Verb, Adj, Adv, Particle, Aux }` | ビットではなく名前付きの値にするため |
+| `Morpheme::lemma` | 削除。`base_form` を使う | 原形の名前を 1 つにするため |
+| 該当しないときの `conj_type`／`conj_form` は `""` | `std::optional<std::string>` | 「該当なし」を明示するため |
+| `setMode()` が `bool` を返す | `Expected<void>` を返す。`mode()` と `hasCoreDictionary()` は `noexcept` | ほかのメンバーと同じエラーモデルにするため |
+| `Tokenizer::version()` | 自由関数 `suzume::version()` | バージョンはインスタンスではなくライブラリのものだから |
+| `TagOptions::use_lemma`、`Options::skip_user_dictionary` | `use_base_form`、`skip_bundled_user_dictionary` | ほかのバインディングと同じ名前にするため |
+| `generateTags(text)` と `generateTags(text, opts)` | `generateTags(text, const TagOptions& = {})` の 1 つ | オーバーロードを 1 つにするため |
+| `Options::scorer_options_json` | `Options::scorer_options`（JSON テキスト） | 文字列であることは型で分かるため |
+
+エラーを持つ `Expected` に対して `value()`、`*`、`->` を呼ぶと `std::abort()` が呼ばれます。先に `has_value()` か `operator bool` で確認してください。ヘッダーは `-fno-exceptions` でもビルドできます。ヘッダーとライブラリの ABI リビジョンが一致しない場合、`Tokenizer::create()` は `Internal` エラーを返します。
+
+## C ABI
+
+`SUZUME_ABI_VERSION` は 1 から 2 に上がります。0.10 のヘッダーで再ビルドしてください。0.9 のヘッダーでビルドしたプログラムは 0.10 のライブラリでは動きません。
+
+| 変更前 | 変更後 | 理由 |
+|--------|--------|------|
+| `suzume_extended_options_t`、`suzume_init_extended_options`、`suzume_create_with_extended_options`、`suzume_sizeof_extended_options`、`suzume_offsetof_extended_options` | `suzume_options_t`、`suzume_init_options`、`suzume_create_with_options`、`suzume_sizeof_options`、`suzume_offsetof_options` | オプション構造体は 1 つしかないので修飾が要らないため |
+| `int suzume_load_user_dict()`、`size_t suzume_load_user_dict_count()`、`int suzume_load_binary_dict()` | `size_t suzume_load_user_dictionary(h, data, size)`、`size_t suzume_load_binary_dictionary(h, data, size)`。戻り値は登録したエントリ数で、0 は失敗 | 形式ごとに読み込み関数を 1 つにし、どちらもエントリ数を返すため |
+| `suzume_tag_options_t.use_lemma` | `use_base_form`（レイアウトは不変） | 原形を指す用語を 1 つにするため |
+| `suzume_options_t.skip_user_dictionary` | `skip_bundled_user_dictionary`（レイアウトは不変） | 読み飛ばすのは同梱の `user.dic` だけだから |
+| ラベル関数が、該当なしや範囲外のコードで `NULL` を返す | `NULL` を返さない。`suzume_pos_label` は `"OTHER"`、`suzume_extended_pos_label` は `"UNKNOWN"`、活用ラベル関数は `""` を返す | ラベルを常に表示できるようにするため。不正な値と本来の `OTHER` を区別するときはコードを比べる |
+| エラー文が関数名で始まる | `suzume_<name>: ` の接頭辞を外す | [全サーフェス共通の変更](#全サーフェス共通の変更) を参照 |
+
+名前は変わらず、仕様を明文化したもの：4 つの `suzume_generate_tags*` 関数は名前を維持し、`_with_options` の 2 関数で options に `NULL` を渡すと既定値になります。追加：`suzume_mode_t` と `suzume_tag_pos_t` の typedef、`offsetof` 関数用の `SUZUME_*_FIELD_*` インデックス列挙、`suzume_pos_label_ja()`。
+
+## コマンドラインツール
+
+Python の `suzume` コマンドとネイティブの `suzume-cli` は同じフラグを使います。フラグはオプション名のケバブケースです。既定値が true のオプションは `--no-<name>` で無効にし、タグ用オプションは `--tag-` で始まります。
+
+| 変更前 | 変更後 | 理由 |
+|--------|--------|------|
+| `--normalize-vu` | `--no-preserve-vu` | オプション名 `preserve_vu` に合わせるため |
+| `--lowercase` | `--no-preserve-case` | `preserve_case` に合わせるため |
+| `--no-core-dict` | `--skip-core-dictionary` | `skip_core_dictionary` に合わせるため |
+| `--no-user-dict` | `--skip-bundled-user-dictionary` | `skip_bundled_user_dictionary` に合わせるため |
+| `--dict PATH` | `--dictionary PATH`（`-d` は不変） | 1 つの概念に 1 つの名詞を使うため |
+| `--include-particles`、`--include-auxiliaries`、`--include-formal-nouns`、`--include-low-info` | `--tag-no-exclude-particles`、`--tag-no-exclude-auxiliaries`、`--tag-no-exclude-formal-nouns`、`--tag-no-exclude-low-info` | タグ用オプション `exclude_*` に合わせるため |
+| `--tag-keep-duplicates` | `--tag-no-remove-duplicates` | `remove_duplicates` に合わせるため |
+| `--tag-use-surface` | `--tag-no-use-base-form` | `use_base_form` に合わせるため |
+| `--tag-pos noun` | `--tag-pos-filter NOUN`（複数指定可、ラベルは完全一致） | `pos_filter` とそのラベルに合わせるため |
+| `-f morpheme` | 削除。既定の形式は `tsv` で、同じ列を出力する | 1 つの形式に 2 つの名前があったため |
+| JSON のキー `lemma` | `base_form`。`pos_ja`、`conj_type`、`conj_form` を追加（該当なしは `null`） | JSON のキーをバインディングのフィールド名に合わせるため |
+| `tags` 以外の形式で `--tag-*` フラグを指定しても無視される | `analyze` は `<prog>: error: --tag-* options require -f tags` を出して終了コード 2 で終わる | 効果のないフラグは使い方の誤りだから |
+| 入力テキストがないと終了コード 1 | 終了コード 2（`no input text provided`）。空の引数や空の標準入力は何も出力せず終了コード 0 | 入力がないのは使い方の誤りで、空の入力は正当な入力だから |
+| ネイティブの `test -f FILE` と `test benchmark -f FILE` | `--file FILE` | `-f` はどこでも出力形式を表すようにするため |
+| 辞書の読み込みに失敗したときのメッセージが CLI ごとに違う | `<prog>: error: failed to load dictionary: <path>: <native text>`、終了コード 1 | 両ツールでメッセージの形を揃えるため |
+| ネイティブの `--version` が説明の行も出力する | `<prog> <version>` の 1 行 | 両ツールで同じ出力にするため |
+| ネイティブ CLI は `-d` のファイルの警告を出さない。Python CLI は、`-f chasen` の活用列を値があれば常に埋める | どちらも `-d` の読み込みごとに辞書の警告を出す。`-f chasen` は `VERB`、`ADJ`、`AUX` のときだけ活用列を埋め、それ以外は `*` を出す | 両ツールで同じ出力にするため。chasen 形式の読み手は `*` を活用しない語として扱う |
+
+`suzume-cli dict --interactive` を `dict -i` の長い形として受け付けるようになります。
+
+## 辞書ファイル
+
+ソースの行形式は `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]` です。以下の旧形式はこれまで受け付けていましたが、すべてのローダーと `suzume-cli dict compile`、`dict validate` でパースエラーになります。`Used legacy TSV layout` の警告はなくなります。
+
+| 変更前 | 変更後 | 理由 |
+|--------|--------|------|
+| 読みと数値のコストを第 4 列に持つ旧 TSV | `Removed legacy TSV layout at line N: column 4 is a numeric cost; rows are surface, POS[, conj_type][, base_form]` | コスト列はマッチングに影響していなかったため |
+| 数値の第 3 列を黙って捨てる | `Removed cost column at line N: column 3 is numeric; rows are surface, POS[, conj_type][, base_form]`。数値の原形は、第 3 列を空にして第 4 列に書く | 値を黙って捨てると誤りが隠れるため |
+| カンマ区切りの行 | `Removed legacy CSV layout at line N; use tab-separated rows` | 区切り文字を 1 つにするため |
+| エントリが 0 件のコンパイル済みバイナリ辞書を読み込める | `Dictionary contains no entries` で失敗する | どのローダーでも 0 件を失敗として扱うため |
+
+品詞の列は、長い名前、日本語名、`SYM`、`PHRASE` を含むすべての表記を引き続き受け付けます。
+
+## Go
+
+go-suzume は、これらの C ABI の変更を Suzume 0.10.0 の直後に出す自身のリリースで取り込みます。0.9 のライブラリ向けにビルドした go-suzume は、起動時に 0.10 のライブラリの読み込みを拒否します。
