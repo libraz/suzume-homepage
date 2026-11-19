@@ -283,6 +283,8 @@ suzume-cli analyze --dictionary user.tsv "生成AIで要約した"     # ネイ�
 Removed legacy CSV layout at line 1; use tab-separated rows
 ```
 
+JavaScript と Python のローダーは、ソースをテキストまたはその UTF-8 バイト列で受け取ります。JavaScript では `Uint8Array`、Python では `bytes`、`bytearray`、`memoryview` です。UTF-8 として正しくないバイト列は `Dictionary entry is not valid UTF-8 at line N`（コード 4）で失敗します。それ以外の型の引数は `invalid dictionary: <value> (expected a string or binary data)` で拒否され、JavaScript ではコード 6 の `SuzumeError`、Python では `ValueError` になります。
+
 ソース辞書またはバイナリ辞書の読み込みに失敗しても、インスタンスへ追加済みの辞書は削除も置換もされません。ソースファイルの先頭にある妥当な行だけが追加されることもありません。成功した読み込みは、明示的に消去するかインスタンスを破棄するまで加算されます。
 
 ### 警告と一部だけ妥当な入力

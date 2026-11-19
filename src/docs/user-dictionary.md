@@ -283,6 +283,8 @@ The binary loaders (`loadBinaryDictionary()` and its equivalents) return the ins
 Removed legacy CSV layout at line 1; use tab-separated rows
 ```
 
+The JavaScript and Python loaders take the source as text or as its UTF-8 bytes: a `Uint8Array` in JavaScript, and `bytes`, `bytearray` or `memoryview` in Python. Bytes that are not valid UTF-8 fail with `Dictionary entry is not valid UTF-8 at line N` (code 4). Any other argument type is rejected with `invalid dictionary: <value> (expected a string or binary data)`: a `SuzumeError` with code 6 in JavaScript, a `ValueError` in Python.
+
 A failed source or binary load does not remove or replace dictionaries already installed on the instance. It also does not install the valid prefix of a source file. Successful loads remain additive until they are cleared or the instance is destroyed.
 
 ### Warnings and Partially Valid Input
