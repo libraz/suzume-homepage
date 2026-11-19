@@ -73,7 +73,7 @@ suzume --no-preserve-vu --preserve-symbols "ヴァイオリン、ビオラ"
 
 通貨・単位記号、矢印、技術記号、絵文字は、既定でも `OTHER` として残ります。`--preserve-symbols` を指定すると、`、` や `。` など句読点系のトークンも加わります。
 
-値を取る長いオプションは `--option value` と `--option=value` のどちらの形でも指定できます。短いオプションの値は別の引数として渡します（`-d PATH`）。`-dPATH` のように値を続けて書く形は未知のオプションになります。
+値を取る長いオプションは `--option value` と `--option=value` のどちらの形でも指定できます。短いオプションの値は別の引数として渡します（`-d PATH`）。`-dPATH` のように値を続けて書く形は未知のオプションになります。値を取るオプションは、後ろの引数が `-` で始まり 2 文字以上のとき、それを値として消費しません。`suzume: error: missing value for <入力どおりのオプション>` を出力して終了ステータス 2 で終了します。単独の `-` は有効な値です。ハイフンで始まる値を渡すには `--option=value` を使います。
 
 現在のオプション一覧は `suzume --help` で確認できます。`suzume --version`、`suzume -v`、`suzume version` はいずれも、`suzume <version>` の 1 行を出力して終了ステータス 0 で終了します。後ろに他の引数があっても同じです。行内のほかの場所に使い方の誤りがあれば、そちらが先に報告され、終了ステータスは 2 になります。
 
@@ -91,7 +91,7 @@ suzume --dictionary terms.tsv --dictionary names.dic "東京スカイツリー�
 | `--skip-core-dictionary` | 同梱コア辞書を読み込まない |
 | `--skip-bundled-user-dictionary` | 同梱ユーザー辞書を読み込まない。`-d` で指定した辞書は読み込まれる |
 
-解析器の作成時と、`-d` で辞書を読み込むたびに発生した警告は、`warning: <テキスト>` の形式で標準エラー出力へ書き込まれます。例: `warning: Skipped dictionary record at line 1: missing POS field`。辞書を読み込めない場合は、`suzume: error: failed to load dictionary: <パス>: <ネイティブのテキスト>` を出力して終了ステータス 1 で終了します。
+解析器の作成時と、`-d` で辞書を読み込むたびに発生した警告は、`warning: <テキスト>` の形式で標準エラー出力へ書き込まれます。例: `warning: Skipped dictionary record at line 1: missing POS field`。辞書を読み込めない場合は、`suzume: error: failed to load dictionary: <パス>: <ライブラリのメッセージ>` を出力して終了ステータス 1 で終了します。ファイルのバイト列はそのままライブラリに渡されるため、UTF-8 でないソースでは `suzume: error: failed to load dictionary: <パス>: Dictionary entry is not valid UTF-8 at line 1` と報告されます。行番号は最初の不正なエントリのものです。
 
 ## タグ出力
 
@@ -106,8 +106,8 @@ suzume --format tags --tag-max-tags 5 "東京都の天気予報を確認する"
 | `--tag-pos-filter NAME` | すべて | 1 つの品詞を残す。複数指定可 |
 | `--tag-exclude-basic` | 無効 | 原形がひらがなのみのタグを除外 |
 | `--tag-no-use-base-form` | 無効 | 原形ではなく表層形を使用 |
-| `--tag-min-length N` | `2` | タグの最小文字数を指定 |
-| `--tag-max-tags N` | `0` | タグ件数を制限（`0` は無制限） |
+| `--tag-min-length N` | `2` | タグの最小文字数を指定（`0` から `4294967295`） |
+| `--tag-max-tags N` | `0` | タグ件数を制限（`0` は無制限。`0` から `4294967295`） |
 | `--tag-no-exclude-particles` | 無効 | 助詞を残す |
 | `--tag-no-exclude-auxiliaries` | 無効 | 助動詞を残す |
 | `--tag-no-exclude-formal-nouns` | 無効 | 形式名詞を残す |
@@ -115,6 +115,8 @@ suzume --format tags --tag-max-tags 5 "東京都の天気予報を確認する"
 | `--tag-no-remove-duplicates` | 無効 | 重複タグを残す |
 
 `--tag-pos-filter` に指定できるのは `NOUN`、`VERB`、`ADJ`、`ADV`、`PARTICLE`、`AUX` で、大文字・小文字を区別します。それ以外の名前は使い方の誤りです。`NOUN` は代名詞も含みます。品詞名を指定するとその品詞が結果に含まれるので、`--tag-pos-filter PARTICLE` だけで助詞が返り、`--tag-no-exclude-particles` は不要です。
+
+`--tag-min-length` または `--tag-max-tags` に `4294967295` を超える値を指定すると、`suzume: error: invalid --tag-min-length value: X`（または `--tag-max-tags`）を出力して終了ステータス 2 で終了します。
 
 `tags` 以外の形式と一緒に `--tag-*` フラグを指定すると使い方の誤りになり、`suzume: error: --tag-* options require -f tags` を出力して終了ステータス 2 で終了します。`-f tags` でタグが 1 つもない場合は、何も出力せず終了ステータス 0 で終了します。
 
@@ -183,7 +185,7 @@ suzume --no-preserve-case --format json "ABCを検索"
 | `SUZUME_SCORER_{SECTION}_{KEY}` | スコアラーオプションを 1 つ上書きします。`SECTION` は `JOIN`、`SPLIT`、`UNARY`、`BIGRAM`、`VERB`、`INFL` のいずれか、`KEY` はオプションのフィールド名です |
 | `SUZUME_LIB_PATH` | ホイール内のものではなく、このパスの共有ライブラリを読み込みます |
 
-同梱辞書は常にパッケージのデータディレクトリから読み込まれ、`SUZUME_DATA_DIR` は影響しません。
+インストール済みのホイールは、同梱辞書を常にパッケージのディレクトリから読み込みます。`SUZUME_DATA_DIR` や `~/.suzume` は参照されず、データディレクトリを指定するフラグもありません。
 
 ## 対象範囲
 

@@ -73,7 +73,7 @@ suzume --no-preserve-vu --preserve-symbols "ヴァイオリン、ビオラ"
 
 Currency and unit signs, arrows, technical marks, and emoji remain `OTHER` by default. `--preserve-symbols` adds punctuation-like tokens such as `、` and `。`.
 
-Long options that take a value accept both `--option value` and `--option=value`. A short option takes its value as a separate argument (`-d PATH`); an attached form such as `-dPATH` is an unknown option.
+Long options that take a value accept both `--option value` and `--option=value`. A short option takes its value as a separate argument (`-d PATH`); an attached form such as `-dPATH` is an unknown option. A value-taking option never consumes a following argument that starts with `-` and is longer than one character: the command prints `suzume: error: missing value for <option as typed>` and exits with status 2. A bare `-` is a valid value. To pass a value that starts with a hyphen, use `--option=value`.
 
 Run `suzume --help` for the current option summary. `suzume --version`, `suzume -v`, and `suzume version` each print one line, `suzume <version>`, and exit with status 0, even when other arguments follow. A usage error elsewhere on the line is reported first, with status 2.
 
@@ -91,7 +91,7 @@ suzume --dictionary terms.tsv --dictionary names.dic "東京スカイツリー�
 | `--skip-core-dictionary` | Do not load the bundled core dictionary |
 | `--skip-bundled-user-dictionary` | Do not load the bundled user dictionary; dictionaries passed with `-d` still load |
 
-Warnings produced while the analyzer is being created, and after every `-d` load, are written to standard error as `warning: <text>` lines, for example `warning: Skipped dictionary record at line 1: missing POS field`. If a dictionary cannot be loaded, the command prints `suzume: error: failed to load dictionary: <path>: <native text>` and exits with status 1.
+Warnings produced while the analyzer is being created, and after every `-d` load, are written to standard error as `warning: <text>` lines, for example `warning: Skipped dictionary record at line 1: missing POS field`. If a dictionary cannot be loaded, the command prints `suzume: error: failed to load dictionary: <path>: <library message>` and exits with status 1. The file's bytes go to the library unchanged, so a source that is not UTF-8 reports `suzume: error: failed to load dictionary: <path>: Dictionary entry is not valid UTF-8 at line 1`, with the line number of the first bad entry.
 
 ## Tag output
 
@@ -106,8 +106,8 @@ suzume --format tags --tag-max-tags 5 "東京都の天気予報を確認する"
 | `--tag-pos-filter NAME` | all | Keep one POS; repeat for more |
 | `--tag-exclude-basic` | off | Exclude tags whose base form contains only hiragana |
 | `--tag-no-use-base-form` | off | Use surface forms instead of base forms |
-| `--tag-min-length N` | `2` | Set the minimum tag length |
-| `--tag-max-tags N` | `0` | Limit the number of tags (`0` means unlimited) |
+| `--tag-min-length N` | `2` | Set the minimum tag length (`0` to `4294967295`) |
+| `--tag-max-tags N` | `0` | Limit the number of tags (`0` means unlimited; `0` to `4294967295`) |
 | `--tag-no-exclude-particles` | off | Keep particles |
 | `--tag-no-exclude-auxiliaries` | off | Keep auxiliaries |
 | `--tag-no-exclude-formal-nouns` | off | Keep formal nouns |
@@ -115,6 +115,8 @@ suzume --format tags --tag-max-tags 5 "東京都の天気予報を確認する"
 | `--tag-no-remove-duplicates` | off | Keep duplicate tags |
 
 `--tag-pos-filter` accepts `NOUN`, `VERB`, `ADJ`, `ADV`, `PARTICLE`, and `AUX`, case-sensitive; any other name is a usage error. `NOUN` also admits pronouns. Naming a part of speech admits it, so `--tag-pos-filter PARTICLE` returns particles by itself, without `--tag-no-exclude-particles`.
+
+A `--tag-min-length` or `--tag-max-tags` value above `4294967295` prints `suzume: error: invalid --tag-min-length value: X` (or `--tag-max-tags`) and exits with status 2.
 
 Any `--tag-*` flag together with a format other than `tags` is a usage error: the command prints `suzume: error: --tag-* options require -f tags` and exits with status 2. `-f tags` with no resulting tags prints nothing and exits with status 0.
 
@@ -183,7 +185,7 @@ The command reads these variables through the native library. `--skip-env-config
 | `SUZUME_SCORER_{SECTION}_{KEY}` | Overrides one scorer option. `SECTION` is `JOIN`, `SPLIT`, `UNARY`, `BIGRAM`, `VERB`, or `INFL`; `KEY` is the option field name |
 | `SUZUME_LIB_PATH` | Path to a shared library to load instead of the one in the wheel |
 
-The bundled dictionaries are always read from the package data directory; `SUZUME_DATA_DIR` has no effect.
+An installed wheel always reads its bundled dictionaries from the package directory; it never consults `SUZUME_DATA_DIR` or `~/.suzume`, and the command has no data-directory flag.
 
 ## Scope
 

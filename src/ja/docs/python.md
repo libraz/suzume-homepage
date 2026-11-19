@@ -68,7 +68,7 @@ with Suzume() as analyzer:
 | `report_scorer_config` | `bool` | `False` | スコアラー設定の診断を `dictionary_warnings` に追加 |
 | `scorer_options` | `str \| dict \| None` | `None` | JSON 文字列またはマッピングで指定するスコアラーの上書き設定 |
 
-真偽値のオプションには `True` か `False` だけを指定できます。`Suzume(preserve_vu="false")` は `ValueError: invalid preserve_vu: "false" (expected a boolean)` を送出します。`mode` に指定できるのは `normal`、`search`、`split` だけです（`Mode` のメンバーまたはその文字列値）。同梱辞書は常にパッケージのデータディレクトリから読み込まれます。`data_directory` オプションはなく、`SUZUME_DATA_DIR` も参照されません。
+真偽値のオプションには `True` か `False` だけを指定できます。`Suzume(preserve_vu="false")` は `ValueError: invalid preserve_vu: "false" (expected a boolean)` を送出します。`mode` に指定できるのは `normal`、`search`、`split` だけです（`Mode` のメンバーまたはその文字列値）。インストール済みのホイールは、同梱辞書を常にパッケージのディレクトリから読み込みます。`data_directory` 引数はなく、ホイールが `SUZUME_DATA_DIR` や `~/.suzume` を参照することもありません。同梱の `.dic` がないソースチェックアウトでは、ネイティブライブラリの検索順序にフォールバックします。
 
 通貨・単位記号、矢印、技術記号、絵文字は、既定でも `OTHER` として残ります。`preserve_symbols` が制御するのは、`。` など句読点系の `SYMBOL` トークンです。
 
@@ -185,7 +185,7 @@ with Suzume() as analyzer:
 
 ## ユーザー辞書
 
-`load_user_dictionary()` はタブ区切りの辞書テキストを読み込みます。戻り値は、活用形を展開した後にインストールされたエントリ数です。
+`load_user_dictionary()` はタブ区切りの辞書テキストを読み込みます。`str`、`bytes`、`bytearray`、`memoryview` を受け付け、バイト列はそのままライブラリに渡されます。戻り値は、活用形を展開した後にインストールされたエントリ数です。
 
 ```python
 from suzume import Suzume
@@ -197,7 +197,7 @@ with Suzume() as analyzer:
     print(expanded_count)
 ```
 
-`load_user_dictionary()` と `load_binary_dictionary()` はどちらも、インストールされたエントリ数を `int` で返します。この値は常に 1 以上です。エントリを 1 つもインストールできない辞書ソースや、解析できない形式（カンマ区切りの行など）は `SuzumeError` を送出します。コンパイル済みの `.dic` 辞書は `load_binary_dictionary(bytes)` で読み込みます。`clear_user_dictionaries()` は呼び出し側が読み込んだ辞書を削除しますが、同梱ユーザー辞書は残します。
+`load_user_dictionary()` と `load_binary_dictionary()` はどちらも、インストールされたエントリ数を `int` で返します。この値は常に 1 以上です。エントリを 1 つもインストールできない辞書ソースや、解析できない形式（カンマ区切りの行など）は `SuzumeError` を送出します。UTF-8 でないソースは、`ErrorCode.PARSE` で、メッセージ `Dictionary entry is not valid UTF-8 at line N` の `SuzumeError` を送出します。ほかの型は `ValueError: invalid dictionary: 123 (expected a string or binary data)` を送出します。コンパイル済みの `.dic` 辞書は `load_binary_dictionary(bytes)` で読み込みます。`clear_user_dictionaries()` は呼び出し側が読み込んだ辞書を削除しますが、同梱ユーザー辞書は残します。
 
 ```python
 from pathlib import Path
@@ -244,6 +244,8 @@ except SuzumeError as error:
 | `close()` 後のインスタンスの使用（再度の `close()` を除く） | `INVALID_INPUT` で、メッセージ `Suzume instance has been released` の `SuzumeError`。この確認はオプションや引数の検証より先に行われます |
 | 無効なオプションまたは引数。`mode`、`pos_filter`、サイズ、真偽値、型の違う `text`（`invalid text: 123 (expected a string)`）や辞書（`invalid dictionary: "x" (expected binary data)`）、テキスト・辞書データ・`scorer_options` に含まれる対になっていないサロゲート（`invalid text: contains an unpaired surrogate`） | `ValueError`（`SuzumeError` ではない） |
 
+検証は決まった順序で行われます。`close()` 後の確認、`text`、ネイティブのオプション構造体の順に並んだオプションの順です。`pos_filter` に渡した `set` はソート順に検証されるため、同じ無効な集合は常に同じ名前を指摘します。
+
 ## API 概要
 
 | メンバー | 説明 |
@@ -253,7 +255,7 @@ except SuzumeError as error:
 | `analyze_with_normalized_text(text)` | `AnalysisResult` を返す |
 | `generate_tags(text, *, ...)` | フィルター済みのキーワードタグを `tuple[Tag, ...]` で返す |
 | `mode` | 解析モードを取得または変更 |
-| `load_user_dictionary(text)` | TSV テキストを読み込み、展開後エントリ数を返す |
+| `load_user_dictionary(source)` | TSV テキストまたはバイト列を読み込み、展開後エントリ数を返す |
 | `load_binary_dictionary(data)` | コンパイル済み辞書を読み込み、エントリ数を返す |
 | `clear_user_dictionaries()` | 呼び出し側が読み込んだ辞書を削除 |
 | `dictionary_warnings` | 辞書とスコアラーの診断をタプルで返す |

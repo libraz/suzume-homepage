@@ -68,7 +68,7 @@ All constructor arguments are keyword-only. Invalid options raise `ValueError`, 
 | `report_scorer_config` | `bool` | `False` | Add scorer configuration diagnostics to `dictionary_warnings` |
 | `scorer_options` | `str \| dict \| None` | `None` | Scorer overrides as a JSON string or mapping |
 
-Boolean options accept only `True` or `False`; `Suzume(preserve_vu="false")` raises `ValueError: invalid preserve_vu: "false" (expected a boolean)`. `mode` accepts exactly `normal`, `search`, or `split` (a `Mode` member or its string value). The bundled dictionaries are always loaded from the package data directory. There is no `data_directory` option, and `SUZUME_DATA_DIR` is not consulted.
+Boolean options accept only `True` or `False`; `Suzume(preserve_vu="false")` raises `ValueError: invalid preserve_vu: "false" (expected a boolean)`. `mode` accepts exactly `normal`, `search`, or `split` (a `Mode` member or its string value). An installed wheel always loads its bundled dictionaries from the package directory. There is no `data_directory` argument, and a wheel never consults `SUZUME_DATA_DIR` or `~/.suzume`. A source checkout that has no bundled `.dic` files falls back to the native library's search order.
 
 Content-bearing symbols such as currency, units, arrows, technical marks, and emoji remain `OTHER` by default. `preserve_symbols` controls punctuation-like `SYMBOL` tokens such as `。`.
 
@@ -185,7 +185,7 @@ The remaining options are:
 
 ## User dictionaries
 
-`load_user_dictionary()` loads tab-separated dictionary text. It returns the number of installed entries after inflection forms have been expanded:
+`load_user_dictionary()` loads tab-separated dictionary text. It accepts `str`, `bytes`, `bytearray`, or `memoryview`; bytes reach the library unchanged. It returns the number of installed entries after inflection forms have been expanded:
 
 ```python
 from suzume import Suzume
@@ -197,7 +197,7 @@ with Suzume() as analyzer:
     print(expanded_count)
 ```
 
-`load_user_dictionary()` and `load_binary_dictionary()` both return the installed entry count as an `int`, which is always at least 1. A source that installs nothing, or a layout that cannot be parsed (such as comma-separated rows), raises `SuzumeError`. Use `load_binary_dictionary(bytes)` for a compiled `.dic` dictionary. `clear_user_dictionaries()` removes dictionaries loaded by the caller but retains the bundled user dictionary.
+`load_user_dictionary()` and `load_binary_dictionary()` both return the installed entry count as an `int`, which is always at least 1. A source that installs nothing, or a layout that cannot be parsed (such as comma-separated rows), raises `SuzumeError`. A non-UTF-8 source raises `SuzumeError` with `ErrorCode.PARSE` and the message `Dictionary entry is not valid UTF-8 at line N`. Any other type raises `ValueError: invalid dictionary: 123 (expected a string or binary data)`. Use `load_binary_dictionary(bytes)` for a compiled `.dic` dictionary. `clear_user_dictionaries()` removes dictionaries loaded by the caller but retains the bundled user dictionary.
 
 ```python
 from pathlib import Path
@@ -244,6 +244,8 @@ except SuzumeError as error:
 | Any use of a closed instance other than another `close()` | `SuzumeError` with `INVALID_INPUT` and the message `Suzume instance has been released`; the check runs before any option or argument is validated |
 | Any invalid option or argument: `mode`, `pos_filter`, sizes, booleans, a wrong-type `text` (`invalid text: 123 (expected a string)`) or dictionary (`invalid dictionary: "x" (expected binary data)`), or an unpaired surrogate in text, dictionary data, or `scorer_options` (`invalid text: contains an unpaired surrogate`) | `ValueError` (not a `SuzumeError`) |
 
+Validation runs in a fixed order: the closed-instance check, then `text`, then the options in the order of the native option struct. A `set` passed as `pos_filter` is checked in sorted order, so the same invalid set always reports the same offending name.
+
 ## API summary
 
 | Member | Description |
@@ -253,7 +255,7 @@ except SuzumeError as error:
 | `analyze_with_normalized_text(text)` | Return an `AnalysisResult` |
 | `generate_tags(text, *, ...)` | Return filtered keyword tags as `tuple[Tag, ...]` |
 | `mode` | Read or change the analysis mode |
-| `load_user_dictionary(text)` | Load TSV text and return the expanded-entry count |
+| `load_user_dictionary(source)` | Load TSV text or bytes and return the expanded-entry count |
 | `load_binary_dictionary(data)` | Load a compiled dictionary and return the entry count |
 | `clear_user_dictionaries()` | Remove caller-loaded dictionaries |
 | `dictionary_warnings` | Return dictionary and scorer diagnostics as a tuple |
