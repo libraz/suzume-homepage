@@ -114,7 +114,6 @@ func main() {
 ```go
 opts := suzume.DefaultOptions()
 opts.Mode = suzume.ModeSearch // 検索向けに分割し、名詞複合語を結合
-opts.MergeCompounds = true
 
 s, err := suzume.NewWithOptions(opts)
 if err != nil {
@@ -129,22 +128,22 @@ defer s.Close()
 
 | フィールド | 型 | 既定値 | 説明 |
 |-----------|-----|-------|------|
-| `PreserveVu` | `bool` | `true` | ヴの異体表記を保持 |
+| `PreserveVu` | `bool` | `true` | ヴ行をそのまま保持します。`false` にするとバ行に畳み込みます（`ヴァイオリン` → `バイオリン`） |
 | `PreserveCase` | `bool` | `true` | ASCII 英字の大文字・小文字を保持 |
 | `PreserveSymbols` | `bool` | `false` | 句読点系の `SYMBOL` トークンを保持。内容を持つ記号と絵文字は設定にかかわらず `OTHER` として残る |
 | `Mode` | `AnalysisMode` | `ModeNormal` | `ModeNormal`、`ModeSearch`、`ModeSplit` のいずれかを選択 |
-| `Lemmatize` | `bool` | `true` | [原形](/ja/docs/glossary#lemma)補正を適用 |
+| `Lemmatize` | `bool` | `true` | 元の原形を補正後の原形に置き換えます。`false` では元の原形のまま残り、品詞と活用情報はどちらの場合も計算されます（[詳細](/ja/docs/analysis-modes#normalization-vs-lemma)） |
 | `MergeCompounds` | `bool` | `false` | 連続する名詞複合語を結合 |
 | `SkipBundledUserDictionary` | `bool` | `false` | 同梱ユーザー辞書の自動読み込みだけを省略。`LoadUserDictionary()` で読み込んだ辞書には影響しない |
 | `SkipCoreDictionary` | `bool` | `false` | 同梱コア辞書の自動読み込みを省略 |
 | `ReportScorerConfig` | `bool` | `false` | スコアラー設定の診断を `DictionaryWarnings()` に追加 |
 | `SkipEnvConfig` | `bool` | `false` | スコアラー設定用の環境変数を無視 |
-| `ScorerOptions` | `string` | 空文字列 | 環境設定の後に適用する、スコアラー上書き用の JSON テキスト |
+| `ScorerOptions` | `string` | 空文字列 | 環境設定の後に適用する、スコアラー上書き用の JSON テキスト（[キー一覧](/ja/docs/api#scorer-options)） |
 | `DataDirectory` | `string` | 空文字列 | 埋め込み辞書の代わりに、このディレクトリだけから辞書を読み込み |
 
 `ScorerOptions` には有効な JSON を指定してください。無効な値を指定すると `NewWithOptions()` は `ErrorCodeParse` を持つ `*suzume.Error` を返します。`SkipEnvConfig` は環境設定を無効にしますが、`ScorerOptions` は無効にしません。
 
-コア辞書と同梱ユーザー辞書は、次の表のとおり 1 か所から読み込まれます。
+コア辞書と同梱ユーザー辞書は、次の表のとおり 1 か所から読み込まれます（ほかのバインディングは[辞書レイヤー](/ja/docs/user-dictionary#dictionary-layers)で比較しています）。
 
 | `DataDirectory` | `SUZUME_DATA_DIR` | 辞書の読み込み元 |
 |-----------------|-------------------|------------------|
@@ -173,7 +172,7 @@ fmt.Println(s.Mode() == suzume.ModeSplit) // true
 
 | 構造体 | ゼロ値の影響 | 起点にするもの |
 |--------|-------------|---------------|
-| `Options` | `PreserveVu`、`PreserveCase`、`Lemmatize` が無効になる | `DefaultOptions()` |
+| `Options` | `PreserveVu`、`PreserveCase`、`Lemmatize` が `false` になる。ASCII は小文字に、ヴは畳み込まれ、原形は補正されない | `DefaultOptions()` |
 | `TagOptions` | すべての除外フィルターが無効になり、`UseBaseForm` も `false` になる | `DefaultTagOptions()` |
 
 たとえば `NewWithOptions(suzume.Options{})` は ASCII を小文字にし、ヴを畳み込みます。
@@ -244,7 +243,7 @@ ABC
 
 `IsConjugatable` は動詞・形容詞だけでなく助動詞でも true になります。活用可能なトークンでも、該当する活用型がなければ `ConjType` は空文字列です。
 
-`POS` と `ExtendedPOS` の全一覧は [API リファレンス](/ja/docs/api) を参照してください。
+`POS` と `ExtendedPOS` の全一覧は[品詞ラベル](/ja/docs/pos-labels)を参照してください。
 
 ## タグ生成
 
@@ -452,6 +451,6 @@ fmt.Println(errors.Is(err, suzume.ErrClosed)) // true
 
 ## 関連ページ
 
-- [API リファレンス](/ja/docs/api) — 品詞と `ExtendedPOS` の値一覧、および共通の Morpheme の概念。
+- [品詞ラベル](/ja/docs/pos-labels) — 品詞と `ExtendedPOS` の値一覧。
 - [はじめに](/ja/docs/getting-started) — すべてのバインディングに共通する Suzume の入門。
 - [go-suzume（GitHub）](https://github.com/libraz/go-suzume) と [pkg.go.dev リファレンス](https://pkg.go.dev/github.com/libraz/go-suzume)。

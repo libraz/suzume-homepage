@@ -78,8 +78,12 @@ describe('documented JavaScript samples', () => {
       ['来やがった', 'やがっ', 'AUX_卑罵'],
       ['飾りっけ', 'っけ', 'SUFFIX_気配'],
       ['雨か雪', 'か', 'PART_選択'],
+      ['本とかを', 'とか', 'PART_列挙'],
+      ['パン屋', '屋', 'SUFFIX_造語'],
+      ['学生だった', 'だっ', 'AUX_断定連用'],
+      ['学生である', 'で', 'AUX_断定連用'],
     ]
-    const pages = ['../src/docs/api.md', '../src/ja/docs/api.md'].map((path) =>
+    const pages = ['../src/docs/pos-labels.md', '../src/ja/docs/pos-labels.md'].map((path) =>
       readFileSync(new URL(path, import.meta.url), 'utf8'),
     )
     for (const [input, surface, extendedPos] of samples) {
@@ -123,7 +127,7 @@ describe('documented JavaScript samples', () => {
     }
 
     const english = pages.flatMap((page) => claimsByPage.get(page) ?? [])
-    expect(english).toHaveLength(127)
+    expect(english).toHaveLength(129)
 
     for (const claim of english) {
       const actual = suzume.analyze(claim.input)

@@ -30,14 +30,14 @@ static async create(options?: SuzumeOptions & RuntimeOptions): Promise<Suzume>
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `preserveVu` | `boolean` | `true` | Preserve ヴ (don't normalize to ビ etc.) |
+| `preserveVu` | `boolean` | `true` | Keeps the ヴ series as written; `false` folds it to the バ row (`ヴァイオリン` → `バイオリン`) |
 | `preserveCase` | `boolean` | `true` | Preserve case (don't lowercase ASCII) |
 | `preserveSymbols` | `boolean` | `false` | Preserve punctuation-like `SYMBOL` tokens; emoji and content-bearing symbols remain `OTHER` regardless of this option |
 | `mode` | `'normal' \| 'search' \| 'split'` | `'normal'` | Analysis mode. Use `search` or `split` for search-oriented segmentation |
-| `lemmatize` | `boolean` | `true` | Correct base forms after analysis; POS and conjugation annotations are computed either way |
+| `lemmatize` | `boolean` | `true` | Replaces source base forms with corrected ones. When `false`, tokens keep their source base form; POS and conjugation annotations are computed either way ([details](/docs/analysis-modes#normalization-vs-lemma)) |
 | `mergeCompounds` | `boolean` | `false` | Merge consecutive noun compounds where possible |
 | `skipBundledUserDictionary` | `boolean` | `false` | Skip automatic loading of the bundled user dictionary |
-| `skipCoreDictionary` | `boolean` | `false` | Skip automatic loading of the bundled L2 core dictionary |
+| `skipCoreDictionary` | `boolean` | `false` | Skip automatic loading of the bundled core dictionary ([L2](/docs/user-dictionary#dictionary-layers)) |
 | `reportScorerConfig` | `boolean` | `false` | Add scorer configuration diagnostics to `dictionaryWarnings` |
 | `skipEnvConfig` | `boolean` | `false` | Ignore native scorer configuration environment variables; has no effect in the WASM build |
 | `scorerOptions` | `string \| Record<string, unknown> \| null` | `undefined` | Final-priority scorer overrides, supplied as JSON text or an object serialized to JSON; `null` means none |
@@ -59,16 +59,16 @@ const customWasmSuzume = await Suzume.create({ wasmPath: '/path/to/suzume.wasm' 
 customWasmSuzume.destroy()
 
 // With options
-const searchSuzume = await Suzume.create({
+const customSuzume = await Suzume.create({
   preserveSymbols: true,
   preserveVu: false,
-  mode: 'search',
-  mergeCompounds: true,
+  mode: 'normal',
+  mergeCompounds: true, // merges noun compounds without search mode
   scorerOptions: {
     unary: { noun_prior: 0.25 },
   },
 })
-searchSuzume.destroy()
+customSuzume.destroy()
 ```
 
 **Analysis modes:**
@@ -79,11 +79,27 @@ The `mode` option controls how text is segmented:
 |------|--------------|
 | `normal` | Balanced segmentation for general use (default) |
 | `search` | Search-oriented output that merges consecutive noun compounds into larger searchable units |
-| `split` | The most aggressive segmentation, breaking compounds into their smallest meaningful units |
+| `split` | Turns off the join rules and noun merging, so tokens stay at their finest boundaries |
 
-In `normal` mode, `mergeCompounds` controls noun-compound merging. `search` enables merging, while `split` disables it.
+In `normal` mode, `mergeCompounds` controls noun-compound merging. `search` enables merging, while `split` disables it. [Choosing a Mode](/docs/analysis-modes#modes) defines each mode.
 
-`scorerOptions` is validated during construction. Malformed JSON text rejects `Suzume.create()` with a `SuzumeError` (`Parse`, operation `create`), and an object that cannot be serialized, including one holding `NaN`, `Infinity`, `-Infinity` or `undefined` at any depth, fails with `invalid scorer_options: not serializable as JSON`. `reportScorerConfig: true` records the active configuration in `dictionaryWarnings`. The WASM build does not read the native scorer environment layer, so `skipEnvConfig` has no effect in this binding. The WASM binding has no `dataDirectory` option; the bundled dictionaries are always the ones inside the WASM module.
+`scorerOptions` is validated during construction. Malformed JSON text rejects `Suzume.create()` with a `SuzumeError` (`Parse`, operation `create`), and an object that cannot be serialized, including one holding `NaN`, `Infinity`, `-Infinity` or `undefined` at any depth, fails with `invalid scorer_options: not serializable as JSON`. `reportScorerConfig: true` records the active configuration in `dictionaryWarnings`. The WASM build does not read the native scorer environment layer, so `skipEnvConfig` has no effect in this binding. The WASM binding has no `dataDirectory` option; the bundled dictionaries are always the ones inside the WASM module ([Dictionary Layers](/docs/user-dictionary#dictionary-layers) compares all bindings).
+
+#### Scorer options {#scorer-options}
+
+`scorerOptions` overrides numbers the scorer adds to the cost of a candidate path. The path with the lowest total cost wins, so a negative value favors what it applies to and a positive value penalizes it. Only the keys you give change. An unknown section or key rejects `create()` with `invalid scorer options: Unknown scorer option: unary.foo`. The same JSON is accepted by every binding (`scorer_options` in Python and C++, `ScorerOptions` in Go).
+
+| JSON path | Keys (default) | Controls |
+|-----------|----------------|----------|
+| `unary` | `noun_prior` (0.0), `verb_prior` (0.2), `adj_prior` (0.3), `adv_prior` (0.2), `particle_prior` (0.1), `aux_prior` (0.2), `pronoun_prior` (0.1), `user_dict_bonus` (-2.0) | A cost added to every candidate of that POS; `user_dict_bonus` is added to candidates from user dictionaries |
+| `candidates.join` | `compound_verb_bonus` (-0.8), `verified_v1_bonus` (-0.3), `verified_noun_bonus` (-0.3) | Bonuses for [join rule](/docs/glossary#join-rules) candidates |
+| `candidates.split` | `alpha_kanji_bonus` (-0.3), `alpha_katakana_bonus` (-0.3), `digit_kanji_1_bonus` (-0.2), `digit_kanji_2_bonus` (-0.2), `duration_period_bonus` (-0.3), `digit_kanji_3_penalty` (0.5), `dict_split_bonus` (-0.5), `split_base_cost` (1.0), `noun_verb_split_bonus` (-1.0), `verified_verb_bonus` (-0.8) | Costs of split candidates: letters beside kanji or katakana, numbers with counters, dictionary words and noun + verb |
+| `bigram` | `noun_to_suffix`, `prefix_to_noun`, `prefix_to_verb`, `pron_to_aux`, `verb_to_verb`, `verb_to_noun`, `verb_to_aux`, `adj_to_aux`, `adj_to_verb`, `adj_to_adj`, `part_to_verb`, `part_to_noun`, `aux_to_part`, `aux_to_aux` | The connection cost between a POS and the one after it, replacing the built-in table value |
+| `verb_candidates`, `inflection` | 22 and 28 tuning keys | Confidence and cost of verb and conjugation candidates; the field names are listed in `scorer_options_loader.cpp` in the Suzume source |
+
+The native environment layer maps `SUZUME_SCORER_{SECTION}_{KEY}` onto the same keys, with `JOIN`, `SPLIT`, `UNARY`, `BIGRAM`, `VERB` and `INFL` as the sections; `scorerOptions` is applied after it.
+
+For example, a lone `都庁` user-dictionary row does not split `東京都庁前` ([When a Row Does Not Win](/docs/user-dictionary#when-a-row-does-not-win)). With `scorerOptions: { unary: { user_dict_bonus: -4 } }` the row wins and the result is `東京` / `都庁` / `前`. The option applies to every user-dictionary entry, so change it only when the entries you load are meant to override the built-in analysis.
 
 #### Shared WASM runtime
 
@@ -272,6 +288,10 @@ const top3 = suzume.generateTags('東京タワーと東京スカイツリーを�
 `excludeBasic: true` filters out words whose base form is written entirely in hiragana. It removes entries such as する, いる, ある, なる, いく, and くる while keeping kanji-containing entries such as 開始, 管理, and 確認.
 :::
 
+<DiagramTagFilters />
+
+<TagDemo />
+
 <details>
 <summary>Filter pipeline</summary>
 
@@ -382,7 +402,7 @@ clearUserDictionaries(): void
 
 ### `hasCoreDictionary`
 
-Reports whether the bundled L2 core dictionary is loaded.
+Reports whether the bundled core dictionary ([L2](/docs/user-dictionary#dictionary-layers)) is loaded.
 
 ```typescript
 get hasCoreDictionary(): boolean
@@ -500,159 +520,13 @@ interface Morpheme {
 | `isLowInfo` | `boolean` | True when marked as low information for tag generation | `false` |
 | `isUnknown` | `boolean` | True when generated as an unknown-word candidate | `true` |
 | `isFromDictionary` | `boolean` | True when matched from any dictionary | `false` |
-| `score` | `number` | Candidate score/cost used by the analyzer | `-0.17` |
+| `score` | `number` | Cost the analyzer assigned to the token; lower is more likely, and values are not comparable across inputs | `-0.17` |
 
 `conjType` and `conjForm` are `null` for tokens that do not conjugate (nouns, particles). They can also be `null` or partly filled for tokens that do: `conjForm` may be set while `conjType` is `null`, as for the adjective `美しかっ` (`conjForm` `連用形`) or the auxiliary `いる` in `見ている` (`AUX_継続`, `conjForm` `終止形`). Treat a `null` `conjType` as "no conjugation type available", not as "does not conjugate"; use `pos`, `extendedPos`, and `conjForm` to judge the form.
 
-### Part of Speech Values
+### Part-of-Speech Values
 
-`PosLabel` is the union of the `pos` values below, and is the type of both `Morpheme.pos` and `Tag.pos`.
-
-| `pos` | `posJa` | Description |
-|-------|---------|-------------|
-| `NOUN` | 名詞 | Nouns |
-| `VERB` | 動詞 | Verbs |
-| `ADJ` | 形容詞 | Adjectives |
-| `ADV` | 副詞 | Adverbs |
-| `PARTICLE` | 助詞 | Particles |
-| `AUX` | 助動詞 | Auxiliary verbs |
-| `PRON` | 代名詞 | Pronouns |
-| `DET` | 連体詞 | Adnominal adjectives |
-| `CONJ` | 接続詞 | Conjunctions |
-| `INTJ` | 感動詞 | Interjections |
-| `PREFIX` | 接頭辞 | Prefixes |
-| `SUFFIX` | 接尾辞 | Suffixes |
-| `SYMBOL` | 記号 | Symbols |
-| `OTHER` | その他 | Other/Unknown |
-
-### Extended POS Values
-
-The `extendedPos` property provides fine-grained subcategories beyond the basic `pos` tag. This is useful when you need to distinguish conjugation forms, particle roles, auxiliary functions, or noun subtypes.
-
-**Verb forms:**
-
-| Value | Description | Example |
-|-------|-------------|---------|
-| `VERB_終止` | 終止形: dictionary form | 食べる, 書く |
-| `VERB_連用` | 連用形: continuative form | 食べ, 書き |
-| `VERB_未然` | 未然形: irrealis form | 食べ-, 書か- |
-| `VERB_音便` | 音便形: euphonic change | 書い-, 泳い- |
-| `VERB_て形` | て形 | 食べて, 書いて |
-| `VERB_仮定` | 仮定形: conditional | 食べれば, 書けば |
-| `VERB_仮定縮約` | Colloquial conditional with fused ば | 行きゃ, 食べりゃ, すりゃ |
-| `VERB_命令` | 命令形: imperative | 食べろ, 書け |
-| `VERB_連体` | 連体形: attributive | (same as shuushi in modern Japanese) |
-| `VERB_た形` | た形: past | 食べた, 書いた |
-| `VERB_たら形` | たら形: conditional past | 食べたら, 書いたら |
-
-**Adjective forms:**
-
-| Value | Description | Example |
-|-------|-------------|---------|
-| `ADJ_終止` | 終止形: basic form | 美しい, 高い |
-| `ADJ_連用` | 連用形(く): adverbial | 美しく, 高く |
-| `ADJ_語幹` | 語幹: stem (ガル接続) | 美し-, 高- |
-| `ADJ_かっ` | かっ形: past stem | 美しかっ-, 高かっ- |
-| `ADJ_け形` | け形: conditional stem | 美しけれ- |
-| `ADJ_未然` | 未然形 | 美しかろ- |
-| `ADJ_NA` | ナ形容詞: na-adjective stem | 静か, 綺麗 |
-
-**Auxiliaries:**
-
-| Value | Description | Example |
-|-------|-------------|---------|
-| `AUX_過去` | 過去: past tense | た, だ |
-| `AUX_丁寧` | 丁寧: polite | ます, まし, ませ |
-| `AUX_否定` | 否定 | ない, なかっ |
-| `AUX_否定古` | 否定(古語) | ぬ, ん |
-| `AUX_打消推量` | 打消推量 | まい |
-| `AUX_文語断定` | 文語の断定 | なり |
-| `AUX_文語過去` | 文語の過去 | けり |
-| `AUX_文語断定連体` | 文語の断定・連体 | たる |
-| `AUX_文語完了` | 文語の完了 | つ, ぬ |
-| `AUX_文語過去キ` | Classical past auxiliary き and its inflections | き, し, しか |
-| `AUX_文語当為` | 文語の当為 | べし |
-| `AUX_不可能` | 不可能 | かねる |
-| `AUX_授受` | 授受 | あげる, くれる, もらう |
-| `AUX_願望` | 願望 | たい, たかっ |
-| `AUX_意志` | 意志/推量 | う, よう |
-| `AUX_受身` | 受身 | れる, られる |
-| `AUX_使役` | 使役 | せる, させる |
-| `AUX_可能` | 可能 | れる, られる |
-| `AUX_継続` | 継続 | いる, い, おる |
-| `AUX_卑罵` | Pejorative auxiliary | やがる (`来やがった`) |
-| `AUX_完了` | 完了 | しまう, ちゃう |
-| `AUX_準備` | 準備 | おく, とく |
-| `AUX_試行` | 試行 | みる |
-| `AUX_進行` | 進行方向 | いく |
-| `AUX_接近` | 接近 | くる |
-| `AUX_開始` | 開始 | はじめる |
-| `AUX_様態` | 様態 | そう |
-| `AUX_推定` | 推定 | らしい |
-| `AUX_推定語幹` | Stem of the conjectural auxiliary | らし (`本らしさ`) |
-| `AUX_現在推量` | Classical present conjecture | らむ (`行くらむ`) |
-| `AUX_みたい` | 推定 | みたい |
-| `AUX_断定` | 断定 | だ, で, な, なら |
-| `AUX_丁寧断定` | 丁寧断定 | です, でし |
-| `AUX_尊敬` | 尊敬 | れる, られる |
-| `AUX_丁重` | 丁重 | ござる |
-| `AUX_過度` | 過度 | すぎる |
-| `AUX_ガル` | ガル接続 | がる |
-| `AUX_よう` | 様態・比況 | よう |
-| `AUX_KURUWA_POLITE` | Polite ending in historical kuruwa speech | なんし, なんした |
-
-**Particles:**
-
-| Value | Description | Example |
-|-------|-------------|---------|
-| `PART_格` | 格助詞 | が, を, に, で, へ, と, から, まで, より |
-| `PART_係` | 係助詞 | は, も |
-| `PART_終` | 終助詞 | ね, よ, わ, な, か |
-| `PART_接続` | 接続助詞 | て, で, ば, ながら, たり, けど |
-| `PART_接続終止` | Conjunctive particle attached to a finite predicate | が |
-| `PART_選択` | Choice/listing particle | か (`雨か雪`) |
-| `PART_引用` | 引用助詞 | と（引用） |
-| `PART_副` | 副助詞 | ばかり, だけ, ほど, しか, など |
-| `PART_準体` | 準体助詞 | の |
-| `PART_係結` | 係結び | こそ, さえ, すら |
-
-**Nouns:**
-
-| Value | Description | Example |
-|-------|-------------|---------|
-| `NOUN` | 普通名詞 | 東京, 天気 |
-| `NOUN_非日本語` | Noun candidate written in Latin letters or digits | ABC, 123 |
-| `NOUN_形式` | 形式名詞 | こと, もの, ところ, わけ |
-| `NOUN_転成` | 連用形転成名詞 | 読み, 書き |
-| `NOUN_固有` | 固有名詞 | — |
-| `NOUN_姓` | 固有名詞(姓) | 田中, 鈴木 |
-| `NOUN_名` | 固有名詞(名) | 太郎 |
-| `NOUN_数` | 数詞 | 一, 100 |
-
-**Other:**
-
-| Value | Description |
-|-------|-------------|
-| `PRON` | 代名詞 |
-| `PRON_疑問` | 疑問詞 (何, 誰, どこ) |
-| `ADV` | 副詞 |
-| `ADV_引用` | 引用副詞 (そう, こう) |
-| `ADV_疑問` | Interrogative adverbs: なぜ, なんで, どうして |
-| `CONJ` | 接続詞 |
-| `DET` | 連体詞 |
-| `PREFIX` | 接頭辞 |
-| `SUFFIX` | 接尾辞 |
-| `SUFFIX_直後` | 直後を表す接尾辞 |
-| `SUFFIX_傾向` | 傾向を表す接尾辞 |
-| `SUFFIX_気配` | Trace/indication suffix: っけ (`飾りっけ`) |
-| `DET_引用` | 引用を伴う連体詞 |
-| `SYMBOL` | 記号 |
-| `INTJ` | 感動詞 |
-| `INTJ_挨拶` | Greeting interjections: ありがとう, ごめん, すみません |
-| `OTHER` | その他 |
-| `UNKNOWN` | 不明 |
-
----
+`PosLabel` is the union of the coarse `pos` values, and is the type of both `Morpheme.pos` and `Tag.pos`. The coarse and extended label tables, shared by every binding, are on [Part-of-Speech Labels](/docs/pos-labels).
 
 ## Error Handling
 

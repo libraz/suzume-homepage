@@ -114,7 +114,6 @@ At package init, the embedded dictionaries are written to a content-addressed di
 ```go
 opts := suzume.DefaultOptions()
 opts.Mode = suzume.ModeSearch // Search-oriented segmentation; merges noun compounds
-opts.MergeCompounds = true
 
 s, err := suzume.NewWithOptions(opts)
 if err != nil {
@@ -129,22 +128,22 @@ The available modes are `ModeNormal` (default), `ModeSearch`, and `ModeSplit`. S
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `PreserveVu` | `bool` | `true` | Preserve ヴ variants |
+| `PreserveVu` | `bool` | `true` | Keeps the ヴ series as written; `false` folds it to the バ row (`ヴァイオリン` → `バイオリン`) |
 | `PreserveCase` | `bool` | `true` | Preserve ASCII letter case |
 | `PreserveSymbols` | `bool` | `false` | Keep punctuation-like `SYMBOL` tokens; content-bearing symbols and emoji remain `OTHER` either way |
 | `Mode` | `AnalysisMode` | `ModeNormal` | Select `ModeNormal`, `ModeSearch`, or `ModeSplit` |
-| `Lemmatize` | `bool` | `true` | Apply [lemma](/docs/glossary#lemma) correction |
+| `Lemmatize` | `bool` | `true` | Replaces source base forms with corrected ones. When `false`, tokens keep their source base form; POS and conjugation annotations are computed either way ([details](/docs/analysis-modes#normalization-vs-lemma)) |
 | `MergeCompounds` | `bool` | `false` | Merge consecutive noun compounds |
 | `SkipBundledUserDictionary` | `bool` | `false` | Skip automatic loading of the bundled user dictionary only; dictionaries you load with `LoadUserDictionary()` are unaffected |
 | `SkipCoreDictionary` | `bool` | `false` | Skip automatic loading of the bundled core dictionary |
 | `ReportScorerConfig` | `bool` | `false` | Add scorer configuration diagnostics to `DictionaryWarnings()` |
 | `SkipEnvConfig` | `bool` | `false` | Ignore scorer configuration environment variables |
-| `ScorerOptions` | `string` | empty | JSON text with scorer overrides, applied after environment configuration |
+| `ScorerOptions` | `string` | empty | JSON text with scorer overrides, applied after environment configuration; [keys](/docs/api#scorer-options) |
 | `DataDirectory` | `string` | empty | Load dictionaries only from this directory instead of the embedded ones |
 
 `ScorerOptions` must contain valid JSON. An invalid value makes `NewWithOptions()` return a `*suzume.Error` with `ErrorCodeParse`. `SkipEnvConfig` disables environment configuration but does not disable `ScorerOptions`.
 
-The core and bundled user dictionaries come from one location, chosen as follows:
+The core and bundled user dictionaries come from one location, chosen as follows (the other bindings are compared in [Dictionary Layers](/docs/user-dictionary#dictionary-layers)):
 
 | `DataDirectory` | `SUZUME_DATA_DIR` | Dictionaries are read from |
 |-----------------|-------------------|----------------------------|
@@ -173,7 +172,7 @@ The option structs copy every field, so a struct literal with unset fields turns
 
 | Struct | Zero value effect | Start from |
 |--------|-------------------|------------|
-| `Options` | Turns off `PreserveVu`, `PreserveCase`, and `Lemmatize` | `DefaultOptions()` |
+| `Options` | `PreserveVu`, `PreserveCase`, and `Lemmatize` are `false`: ASCII is lowercased, ヴ is folded, and base forms are not corrected | `DefaultOptions()` |
 | `TagOptions` | Disables every exclusion filter, and `UseBaseForm` is `false` | `DefaultTagOptions()` |
 
 For example, `NewWithOptions(suzume.Options{})` lowercases ASCII and folds ヴ:
@@ -244,7 +243,7 @@ See [Analysis Modes](/docs/analysis-modes#offsets) for when the offsets also ind
 
 `IsConjugatable` includes auxiliaries as well as verbs and adjectives. A conjugatable morpheme can still have an empty `ConjType` when no conjugation type applies.
 
-See the [API Reference](/docs/api) for the full list of `POS` and `ExtendedPOS` values.
+See [Part-of-Speech Labels](/docs/pos-labels) for the full list of `POS` and `ExtendedPOS` values.
 
 ## Tag generation
 
@@ -452,6 +451,6 @@ Methods on `*Suzume`:
 
 ## See also
 
-- [API Reference](/docs/api) for the POS and `ExtendedPOS` value tables and the shared Morpheme concept.
+- [Part-of-Speech Labels](/docs/pos-labels) for the POS and `ExtendedPOS` value tables.
 - [Getting Started](/docs/getting-started) for an introduction to Suzume across all bindings.
 - [go-suzume on GitHub](https://github.com/libraz/go-suzume) and the [pkg.go.dev reference](https://pkg.go.dev/github.com/libraz/go-suzume).

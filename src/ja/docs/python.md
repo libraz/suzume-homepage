@@ -57,18 +57,18 @@ with Suzume() as analyzer:
 | オプション | 型 | 既定値 | 説明 |
 |-----------|----|--------|------|
 | `mode` | `Mode \| str` | `Mode.NORMAL` | 分割モード: `normal`、`search`、`split` |
-| `preserve_vu` | `bool` | `True` | ヴの異体表記を保持 |
+| `preserve_vu` | `bool` | `True` | ヴ行をそのまま保持します。`false` にするとバ行に畳み込みます（`ヴァイオリン` → `バイオリン`） |
 | `preserve_case` | `bool` | `True` | ASCII 英字の大文字・小文字を保持 |
 | `preserve_symbols` | `bool` | `False` | 句読点などの `SYMBOL` を保持。内容を持つ記号と絵文字は設定にかかわらず `OTHER` として保持 |
-| `lemmatize` | `bool` | `True` | 解析後に原形を補正 |
+| `lemmatize` | `bool` | `True` | 元の原形を補正後の原形に置き換えます。`False` では元の原形のまま残り、品詞と活用情報はどちらの場合も計算されます（[詳細](/ja/docs/analysis-modes#normalization-vs-lemma)） |
 | `merge_compounds` | `bool` | `False` | 連続する名詞複合語を結合 |
 | `skip_bundled_user_dictionary` | `bool` | `False` | 同梱ユーザー辞書を読み込まない |
 | `skip_core_dictionary` | `bool` | `False` | 同梱コア辞書を読み込まない |
 | `skip_env_config` | `bool` | `False` | スコアラー設定用の環境変数を無視 |
 | `report_scorer_config` | `bool` | `False` | スコアラー設定の診断を `dictionary_warnings` に追加 |
-| `scorer_options` | `str \| dict \| None` | `None` | JSON 文字列またはマッピングで指定するスコアラーの上書き設定 |
+| `scorer_options` | `str \| dict \| None` | `None` | JSON 文字列またはマッピングで指定するスコアラーの上書き設定（[キー一覧](/ja/docs/api#scorer-options)） |
 
-真偽値のオプションには `True` か `False` だけを指定できます。`Suzume(preserve_vu="false")` は `ValueError: invalid preserve_vu: "false" (expected a boolean)` を送出します。`mode` に指定できるのは `normal`、`search`、`split` だけです（`Mode` のメンバーまたはその文字列値）。インストール済みのホイールは、同梱辞書を常にパッケージのディレクトリから読み込みます。`data_directory` 引数はなく、ホイールが `SUZUME_DATA_DIR` や `~/.suzume` を参照することもありません。同梱の `.dic` がないソースチェックアウトでは、ネイティブライブラリの検索順序にフォールバックします。
+真偽値のオプションには `True` か `False` だけを指定できます。`Suzume(preserve_vu="false")` は `ValueError: invalid preserve_vu: "false" (expected a boolean)` を送出します。`mode` に指定できるのは `normal`、`search`、`split` だけです（`Mode` のメンバーまたはその文字列値）。インストール済みのホイールは、同梱辞書を常にパッケージのディレクトリから読み込みます。`data_directory` 引数はなく、ホイールが `SUZUME_DATA_DIR` や `~/.suzume` を参照することもありません。同梱の `.dic` がないソースチェックアウトでは、ネイティブライブラリの検索順序にフォールバックします。各バインディングの読み込み元は[辞書レイヤー](/ja/docs/user-dictionary#dictionary-layers)で比較しています。
 
 通貨・単位記号、矢印、技術記号、絵文字は、既定でも `OTHER` として残ります。`preserve_symbols` が制御するのは、`。` など句読点系の `SYMBOL` トークンです。
 
@@ -76,8 +76,8 @@ with Suzume() as analyzer:
 from suzume import Mode, Suzume
 
 with Suzume(
-    mode=Mode.SEARCH,
-    merge_compounds=True,
+    mode=Mode.NORMAL,
+    merge_compounds=True,  # search モードを使わずに名詞複合語を結合
     skip_env_config=True,
     scorer_options={"unary": {"noun_prior": 0.25}},
 ) as analyzer:
@@ -129,11 +129,11 @@ with Suzume(preserve_case=False) as analyzer:
 | `is_low_info` | `bool` | 低情報量の語としてマークされているか |
 | `is_unknown` | `bool` | 未知語候補か |
 | `is_from_dictionary` | `bool` | いずれかの辞書にマッチしたか |
-| `score` | `float` | 解析器が使った候補スコア |
+| `score` | `float` | 解析器がトークンに付けたコスト。小さいほど尤もらしく、入力が異なる場合は比較できない |
 
 `conj_type` は、活用するトークンでも `None` になることがあります。たとえば形容詞 `美しかっ` は `conj_form` が `連用形` ですが、`conj_type` は `None` です。形の判断には `pos`、`extended_pos`、`conj_form` を使ってください。
 
-`pos` と `extended_pos` の値は [API リファレンス](/ja/docs/api) を参照してください。
+`pos` と `extended_pos` の値は[品詞ラベル](/ja/docs/pos-labels)を参照してください。
 
 ## タグ生成
 

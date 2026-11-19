@@ -30,14 +30,14 @@ static async create(options?: SuzumeOptions & RuntimeOptions): Promise<Suzume>
 
 | オプション | 型 | 既定 | 説明 |
 |-----------|------|---------|-------------|
-| `preserveVu` | `boolean` | `true` | ヴを保持（ビ等に正規化しない） |
+| `preserveVu` | `boolean` | `true` | ヴ行をそのまま保持します。`false` にするとバ行に畳み込みます（`ヴァイオリン` → `バイオリン`） |
 | `preserveCase` | `boolean` | `true` | 大文字小文字を保持（ASCII を小文字化しない） |
 | `preserveSymbols` | `boolean` | `false` | 句読点などの `SYMBOL` トークンを保持。絵文字や内容を持つ記号は、この設定にかかわらず `OTHER` として保持 |
 | `mode` | `'normal' \| 'search' \| 'split'` | `'normal'` | 解析モード。検索向けの分割には `search` または `split` を使用 |
-| `lemmatize` | `boolean` | `true` | 原形補正を適用。品詞と活用情報はこの設定にかかわらず計算 |
+| `lemmatize` | `boolean` | `true` | 元の原形を補正後の原形に置き換えます。`false` では元の原形のまま残り、品詞と活用情報はどちらの場合も計算されます（[詳細](/ja/docs/analysis-modes#normalization-vs-lemma)） |
 | `mergeCompounds` | `boolean` | `false` | 連続する名詞複合を可能な範囲で結合 |
 | `skipBundledUserDictionary` | `boolean` | `false` | 同梱ユーザー辞書の自動読み込みを省略 |
-| `skipCoreDictionary` | `boolean` | `false` | 同梱 L2 コア辞書の自動読み込みを省略 |
+| `skipCoreDictionary` | `boolean` | `false` | 同梱のコア辞書（[L2](/ja/docs/user-dictionary#dictionary-layers)）の自動読み込みを省略 |
 | `reportScorerConfig` | `boolean` | `false` | スコアラー設定の診断情報を `dictionaryWarnings` に追加 |
 | `skipEnvConfig` | `boolean` | `false` | ネイティブのスコアラー設定用環境変数を無視。WASM ビルドでは効果なし |
 | `scorerOptions` | `string \| Record<string, unknown> \| null` | `undefined` | 最優先で適用するスコアラー設定。JSON 文字列または JSON 化されるオブジェクト。`null` は指定なし |
@@ -59,16 +59,16 @@ const customWasmSuzume = await Suzume.create({ wasmPath: '/path/to/suzume.wasm' 
 customWasmSuzume.destroy()
 
 // オプション指定
-const searchSuzume = await Suzume.create({
+const customSuzume = await Suzume.create({
   preserveSymbols: true,
   preserveVu: false,
-  mode: 'search',
-  mergeCompounds: true,
+  mode: 'normal',
+  mergeCompounds: true, // search モードを使わずに名詞複合語を結合
   scorerOptions: {
     unary: { noun_prior: 0.25 },
   },
 })
-searchSuzume.destroy()
+customSuzume.destroy()
 ```
 
 **解析モード:**
@@ -79,11 +79,27 @@ searchSuzume.destroy()
 |-------|------|
 | `normal` | 汎用向けのバランスの取れた分割（既定） |
 | `search` | 連続する名詞複合語を大きな検索単位として結合する、検索向けの出力 |
-| `split` | 最も細かい分割。複合語を意味を持つ最小単位まで分解 |
+| `split` | 結合規則と名詞の結合を止め、最も細かい境界を残す |
 
-`normal` モードでは `mergeCompounds` が名詞複合語の結合を制御します。`search` は結合を有効にし、`split` は無効にします。
+`normal` モードでは `mergeCompounds` が名詞複合語の結合を制御します。`search` は結合を有効にし、`split` は無効にします。各モードの定義は[モードの選び方](/ja/docs/analysis-modes#modes)を参照してください。
 
-`scorerOptions` は作成時に検証されます。不正な JSON 文字列を渡すと `Suzume.create()` が `SuzumeError`（`Parse`、operation は `create`）で失敗し、JSON 化できないオブジェクト（どの深さであれ `NaN`、`Infinity`、`-Infinity`、`undefined` を含むものを含む）を渡すと `invalid scorer_options: not serializable as JSON` で失敗します。`reportScorerConfig: true` を指定すると、有効な設定が `dictionaryWarnings` に記録されます。WASM ビルドはネイティブのスコアラー環境変数を読み込まないため、このバインディングでは `skipEnvConfig` は効果を持ちません。また WASM バインディングに `dataDirectory` オプションはなく、同梱辞書は常に WASM モジュール内のものを使います。
+`scorerOptions` は作成時に検証されます。不正な JSON 文字列を渡すと `Suzume.create()` が `SuzumeError`（`Parse`、operation は `create`）で失敗し、JSON 化できないオブジェクト（どの深さであれ `NaN`、`Infinity`、`-Infinity`、`undefined` を含むものを含む）を渡すと `invalid scorer_options: not serializable as JSON` で失敗します。`reportScorerConfig: true` を指定すると、有効な設定が `dictionaryWarnings` に記録されます。WASM ビルドはネイティブのスコアラー環境変数を読み込まないため、このバインディングでは `skipEnvConfig` は効果を持ちません。また WASM バインディングに `dataDirectory` オプションはなく、同梱辞書は常に WASM モジュール内のものを使います（全バインディングの比較は[辞書レイヤー](/ja/docs/user-dictionary#dictionary-layers)）。
+
+#### スコアラーオプション {#scorer-options}
+
+`scorerOptions` は、スコアラーが候補経路のコストに加える値を上書きします。総コストが最も低い経路が選ばれるため、負の値は対象を選ばれやすくし、正の値は選ばれにくくします。指定したキーだけが変わります。未知のセクションやキーを指定すると、`create()` が `invalid scorer options: Unknown scorer option: unary.foo` で失敗します。同じ JSON は全バインディングで使えます（Python と C++ は `scorer_options`、Go は `ScorerOptions`）。
+
+| JSON のパス | キー（既定値） | 制御するもの |
+|-------------|----------------|--------------|
+| `unary` | `noun_prior`（0.0）、`verb_prior`（0.2）、`adj_prior`（0.3）、`adv_prior`（0.2）、`particle_prior`（0.1）、`aux_prior`（0.2）、`pronoun_prior`（0.1）、`user_dict_bonus`（-2.0） | その品詞の全候補に加えるコスト。`user_dict_bonus` はユーザー辞書由来の候補に加えます |
+| `candidates.join` | `compound_verb_bonus`（-0.8）、`verified_v1_bonus`（-0.3）、`verified_noun_bonus`（-0.3） | [結合規則](/ja/docs/glossary#join-rules)の候補への優遇 |
+| `candidates.split` | `alpha_kanji_bonus`（-0.3）、`alpha_katakana_bonus`（-0.3）、`digit_kanji_1_bonus`（-0.2）、`digit_kanji_2_bonus`（-0.2）、`duration_period_bonus`（-0.3）、`digit_kanji_3_penalty`（0.5）、`dict_split_bonus`（-0.5）、`split_base_cost`（1.0）、`noun_verb_split_bonus`（-1.0）、`verified_verb_bonus`（-0.8） | 分割候補のコスト。漢字やカタカナに隣接する英字、数と助数詞、辞書語、名詞＋動詞が対象です |
+| `bigram` | `noun_to_suffix`、`prefix_to_noun`、`prefix_to_verb`、`pron_to_aux`、`verb_to_verb`、`verb_to_noun`、`verb_to_aux`、`adj_to_aux`、`adj_to_verb`、`adj_to_adj`、`part_to_verb`、`part_to_noun`、`aux_to_part`、`aux_to_aux` | ある品詞とその直後の品詞の接続コスト。組み込みの表の値を置き換えます |
+| `verb_candidates`、`inflection` | 調整用の 22 個と 28 個のキー | 動詞と活用の候補の確信度とコスト。フィールド名は Suzume のソースの `scorer_options_loader.cpp` にあります |
+
+ネイティブの環境変数レイヤーは、`SUZUME_SCORER_{SECTION}_{KEY}` を同じキーに対応付けます。セクションは `JOIN`、`SPLIT`、`UNARY`、`BIGRAM`、`VERB`、`INFL` で、`scorerOptions` はこのレイヤーの後に適用されます。
+
+たとえば、`都庁` だけのユーザー辞書の行では `東京都庁前` は分割されません（[行が選ばれない場合](/ja/docs/user-dictionary#when-a-row-does-not-win)）。`scorerOptions: { unary: { user_dict_bonus: -4 } }` を指定すると行が選ばれ、結果は `東京` / `都庁` / `前` になります。このオプションはすべてのユーザー辞書エントリに効くため、読み込むエントリが組み込みの解析を上書きするためのものである場合に限って変更してください。
 
 #### 共有 WASM ランタイム
 
@@ -272,6 +288,10 @@ const top3 = suzume.generateTags('東京タワーと東京スカイツリーを�
 `excludeBasic: true` は原形がすべてひらがなで書かれた語を除外します。する、いる、ある、なる、いく、くるなどを除外し、開始、管理、確認など漢字を含む語は残します。
 :::
 
+<DiagramTagFilters />
+
+<TagDemo />
+
 <details>
 <summary>フィルターパイプライン</summary>
 
@@ -382,7 +402,7 @@ clearUserDictionaries(): void
 
 ### `hasCoreDictionary`
 
-同梱 L2 コア辞書が読み込まれているかを返します。
+同梱のコア辞書（[L2](/ja/docs/user-dictionary#dictionary-layers)）が読み込まれているかを返します。
 
 ```typescript
 get hasCoreDictionary(): boolean
@@ -500,159 +520,13 @@ interface Morpheme {
 | `isLowInfo` | `boolean` | タグ生成で低情報語として扱われる場合 `true` | `false` |
 | `isUnknown` | `boolean` | 未知語候補として生成された場合 `true` | `true` |
 | `isFromDictionary` | `boolean` | いずれかの辞書に一致した場合 `true` | `false` |
-| `score` | `number` | 解析器が使う候補スコア/コスト | `-0.17` |
+| `score` | `number` | 解析器がトークンに付けたコスト。小さいほど尤もらしく、入力が異なる場合は比較できない | `-0.17` |
 
 `conjType` と `conjForm` は、活用しないトークン（名詞、助詞など）では `null` です。活用するトークンでも `null` や一部のみの設定になることがあります。たとえば形容詞 `美しかっ` は `conjForm` が `連用形` ですが `conjType` は `null` で、`見ている` の助動詞 `いる`（`AUX_継続`）も `conjForm` は `終止形` ですが `conjType` は `null` です。`conjType` が `null` でも活用しないとは限らないため、形の判断には `pos`、`extendedPos`、`conjForm` を使ってください。
 
 ### 品詞一覧（pos）
 
-`PosLabel` は以下の `pos` 値のユニオン型で、`Morpheme.pos` と `Tag.pos` の型です。
-
-| `pos` | `posJa` | 説明 |
-|-------|---------|-------------|
-| `NOUN` | 名詞 | 名詞 |
-| `VERB` | 動詞 | 動詞 |
-| `ADJ` | 形容詞 | 形容詞 |
-| `ADV` | 副詞 | 副詞 |
-| `PARTICLE` | 助詞 | 助詞 |
-| `AUX` | 助動詞 | 助動詞 |
-| `PRON` | 代名詞 | 代名詞 |
-| `DET` | 連体詞 | 連体詞 |
-| `CONJ` | 接続詞 | 接続詞 |
-| `INTJ` | 感動詞 | 感動詞 |
-| `PREFIX` | 接頭辞 | 接頭辞 |
-| `SUFFIX` | 接尾辞 | 接尾辞 |
-| `SYMBOL` | 記号 | 記号 |
-| `OTHER` | その他 | その他/不明 |
-
-### 拡張品詞一覧（extendedPos）
-
-`extendedPos` プロパティは基本の `pos` タグを超えた詳細なサブカテゴリを提供します。活用形の区別、助詞の役割、助動詞の機能、名詞のサブタイプなどを識別する場合に有用です。
-
-**動詞の活用形:**
-
-| 値 | 説明 | 例 |
-|----|------|-----|
-| `VERB_終止` | 終止形 | 食べる, 書く |
-| `VERB_連用` | 連用形 | 食べ, 書き |
-| `VERB_未然` | 未然形 | 食べ-, 書か- |
-| `VERB_音便` | 音便形 | 書い-, 泳い- |
-| `VERB_て形` | て形 | 食べて, 書いて |
-| `VERB_仮定` | 仮定形 | 食べれば, 書けば |
-| `VERB_仮定縮約` | ばが融合した口語の仮定形縮約 | 行きゃ, 食べりゃ, すりゃ |
-| `VERB_命令` | 命令形 | 食べろ, 書け |
-| `VERB_連体` | 連体形 | （現代語では終止形と同形） |
-| `VERB_た形` | た形 | 食べた, 書いた |
-| `VERB_たら形` | たら形 | 食べたら, 書いたら |
-
-**形容詞の活用形:**
-
-| 値 | 説明 | 例 |
-|----|------|-----|
-| `ADJ_終止` | 終止形 | 美しい, 高い |
-| `ADJ_連用` | 連用形（く） | 美しく, 高く |
-| `ADJ_語幹` | 語幹（ガル接続） | 美し-, 高- |
-| `ADJ_かっ` | かっ形 | 美しかっ-, 高かっ- |
-| `ADJ_け形` | け形（仮定） | 美しけれ- |
-| `ADJ_未然` | 未然形 | 美しかろ- |
-| `ADJ_NA` | ナ形容詞語幹 | 静か, 綺麗 |
-
-**助動詞:**
-
-| 値 | 説明 | 例 |
-|----|------|-----|
-| `AUX_過去` | 過去 | た, だ |
-| `AUX_丁寧` | 丁寧 | ます, まし, ませ |
-| `AUX_否定` | 否定 | ない, なかっ |
-| `AUX_否定古` | 否定（古語） | ぬ, ん |
-| `AUX_打消推量` | 打消推量 | まい |
-| `AUX_文語断定` | 文語の断定 | なり |
-| `AUX_文語過去` | 文語の過去 | けり |
-| `AUX_文語断定連体` | 文語の断定・連体 | たる |
-| `AUX_文語完了` | 文語の完了 | つ, ぬ |
-| `AUX_文語過去キ` | 文語の過去「き」とその活用形 | き, し, しか |
-| `AUX_文語当為` | 文語の当為 | べし |
-| `AUX_不可能` | 不可能 | かねる |
-| `AUX_授受` | 授受 | あげる, くれる, もらう |
-| `AUX_願望` | 願望 | たい, たかっ |
-| `AUX_意志` | 意志/推量 | う, よう |
-| `AUX_受身` | 受身 | れる, られる |
-| `AUX_使役` | 使役 | せる, させる |
-| `AUX_可能` | 可能 | れる, られる |
-| `AUX_継続` | 継続 | いる, い, おる |
-| `AUX_卑罵` | 卑罵の補助動詞 | やがる（来やがった） |
-| `AUX_完了` | 完了 | しまう, ちゃう |
-| `AUX_準備` | 準備 | おく, とく |
-| `AUX_試行` | 試行 | みる |
-| `AUX_進行` | 進行方向 | いく |
-| `AUX_接近` | 接近 | くる |
-| `AUX_開始` | 開始 | はじめる |
-| `AUX_様態` | 様態 | そう |
-| `AUX_推定` | 推定 | らしい |
-| `AUX_推定語幹` | 推定の助動詞「らしい」の語幹 | らし（本らしさ） |
-| `AUX_現在推量` | 現在の推量（古語） | らむ（行くらむ） |
-| `AUX_みたい` | 推定 | みたい |
-| `AUX_断定` | 断定 | だ, で, な, なら |
-| `AUX_丁寧断定` | 丁寧断定 | です, でし |
-| `AUX_尊敬` | 尊敬 | れる, られる |
-| `AUX_丁重` | 丁重 | ござる |
-| `AUX_過度` | 過度 | すぎる |
-| `AUX_ガル` | ガル接続 | がる |
-| `AUX_よう` | 様態・比況 | よう |
-| `AUX_KURUWA_POLITE` | 歴史的な廓言葉の丁寧表現 | なんし, なんした |
-
-**助詞:**
-
-| 値 | 説明 | 例 |
-|----|------|-----|
-| `PART_格` | 格助詞 | が, を, に, で, へ, と, から, まで, より |
-| `PART_係` | 係助詞 | は, も |
-| `PART_終` | 終助詞 | ね, よ, わ, な, か |
-| `PART_接続` | 接続助詞 | て, で, ば, ながら, たり, けど |
-| `PART_接続終止` | 終止形に接続する接続助詞 | が |
-| `PART_選択` | 選択・並立を表す副助詞 | か（雨か雪） |
-| `PART_引用` | 引用助詞 | と（引用） |
-| `PART_副` | 副助詞 | ばかり, だけ, ほど, しか, など |
-| `PART_準体` | 準体助詞 | の |
-| `PART_係結` | 係結び | こそ, さえ, すら |
-
-**名詞:**
-
-| 値 | 説明 | 例 |
-|----|------|-----|
-| `NOUN` | 普通名詞 | 東京, 天気 |
-| `NOUN_非日本語` | ラテン文字または数字で書かれた名詞候補 | ABC, 123 |
-| `NOUN_形式` | 形式名詞 | こと, もの, ところ, わけ |
-| `NOUN_転成` | 連用形転成名詞 | 読み, 書き |
-| `NOUN_固有` | 固有名詞 | — |
-| `NOUN_姓` | 固有名詞（姓） | 田中, 鈴木 |
-| `NOUN_名` | 固有名詞（名） | 太郎 |
-| `NOUN_数` | 数詞 | 一, 100 |
-
-**その他:**
-
-| 値 | 説明 |
-|----|------|
-| `PRON` | 代名詞 |
-| `PRON_疑問` | 疑問詞（何, 誰, どこ） |
-| `ADV` | 副詞 |
-| `ADV_引用` | 引用副詞（そう, こう） |
-| `ADV_疑問` | 疑問副詞: なぜ, なんで, どうして |
-| `CONJ` | 接続詞 |
-| `DET` | 連体詞 |
-| `PREFIX` | 接頭辞 |
-| `SUFFIX` | 接尾辞 |
-| `SUFFIX_直後` | 直後を表す接尾辞 |
-| `SUFFIX_傾向` | 傾向を表す接尾辞 |
-| `SUFFIX_気配` | 気配を表す接尾辞: っけ（飾りっけ） |
-| `DET_引用` | 引用を伴う連体詞 |
-| `SYMBOL` | 記号 |
-| `INTJ` | 感動詞 |
-| `INTJ_挨拶` | 挨拶の感動詞: ありがとう、ごめん、すみません |
-| `OTHER` | その他 |
-| `UNKNOWN` | 不明 |
-
----
+`PosLabel` は大分類の `pos` 値のユニオン型で、`Morpheme.pos` と `Tag.pos` の型です。全バインディング共通の大分類と拡張品詞の一覧は[品詞ラベル](/ja/docs/pos-labels)にあります。
 
 ## エラーハンドリング
 

@@ -16,6 +16,7 @@ Suzume 0.10.0 changes the public interface of every binding at once, and none of
 | Native error text starts with a C function name, as in `suzume_analyze: invalid UTF-8 input` | The prefix is gone: `invalid UTF-8 input` | Callers see the failure, not the C entry point; match on the error code instead of the text |
 | Use after release fails with a binding-specific message and code | `Suzume instance has been released` with code `InvalidInput` in npm and Python | One message and one code for one condition |
 | Option and flag names with `lemma` and a bare `user dictionary` | `base form` and `bundled user dictionary` | One term per concept: the base form, and the dictionary that ships with the package |
+| とか, だの and やら are `PART_副`; で and だっ are `AUX_断定`; 屋 and 代 after a katakana host or a kana-spelled word stay inside the noun | `PART_列挙`; `AUX_断定連用`; 屋 and 代 become a separate token with `SUFFIX_造語`. The coarse POS is unchanged | Each class needs its own connection rules. Accept the new labels, or test the coarse `pos` where the subtype does not matter |
 
 ## npm
 

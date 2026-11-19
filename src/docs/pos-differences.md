@@ -8,7 +8,7 @@ description: "Why the same Japanese token gets different part-of-speech labels i
 The same token can carry different [POS](/docs/glossary#pos) labels in MeCab and Suzume. The examples below group those differences by lexical category, predicate structure, and context; the final section explains how the two taxonomies relate.
 
 ::: tip Looking for token boundary differences?
-This page covers how tokens are labeled. For where token boundaries differ — merging, splitting, and normalization — see [Differences from MeCab](/docs/mecab-comparison).
+This page covers how tokens are labeled. For where token boundaries differ — merging, splitting, and notation — see [Differences from MeCab](/docs/mecab-comparison).
 :::
 
 ::: info Reading the comparisons
@@ -33,7 +33,7 @@ MeCab classifies many pronouns as plain nouns. Suzume assigns `PRON`:
 
 Applies to: あなた, みんな, 皆, 某, 拙者, 我輩, 彼女, 奴, 我, わし, いくら (interrogative)
 
-Suzume also assigns `PRON` to the colloquial pronouns どいつ, こいつ, そいつ, and あいつ. If a MeCab dictionary variant splits the surface, the normalization pipeline restores one token.
+Suzume also assigns `PRON` to the colloquial pronouns どいつ, こいつ, そいつ, and あいつ. If a MeCab dictionary variant splits the surface, the [MeCab expectation pipeline](/docs/mecab-comparison#comparison-baseline) restores one token.
 
 <TokenDiff input="こいつは" mecab="こいつ(名詞) / は(助詞)" suzume="こいつ(PRON) / は(PARTICLE)" />
 
@@ -73,6 +73,12 @@ The same nominalizer follows the stem of らしい. In 本らしさ, Suzume assi
 **Trace suffix っけ** is distinct from the sentence-final particle with the same spelling. After a nominal host in 飾りっけ, Suzume uses `SUFFIX_気配`:
 
 <TokenDiff input="飾りっけ" mecab="飾り(名詞) / っけ(助詞・終助詞)" suzume="飾り(NOUN) / っけ(SUFFIX)" />
+
+**Word-forming suffixes 屋 and 代** split off as their own token after a katakana host or a kana-spelled word, with the subtype `SUFFIX_造語`. Kanji compounds such as 電気代 and words listed in the dictionary stay one noun:
+
+<TokenDiff input="パン屋" mecab="パン(名詞) / 屋(名詞・接尾)" suzume="パン(NOUN) / 屋(SUFFIX)" />
+
+<TokenDiff input="電気代" mecab="電気(名詞) / 代(名詞・接尾)" suzume="電気代(NOUN)" />
 
 The property nominalizer み stays with its adjective stem as one noun: `眠み(NOUN)` and `無理み(NOUN)`.
 
@@ -224,7 +230,7 @@ The nominalizer の functions as a particle here, not a noun. Suzume classifies 
 
 ### Colloquial Copulas and Particles
 
-Colloquial copulas and particles that dictionary taxonomies handle unevenly are normalized to consistent tags:
+Colloquial copulas and particles that dictionary taxonomies handle unevenly are mapped to consistent tags:
 
 | Example | Word | Suzume | Role |
 |---------|------|--------|------|
@@ -337,4 +343,4 @@ The `extendedPos` field provides Suzume's own finer-grained taxonomy. The follow
 | 助詞,格助詞 | `PART_格` |
 | 助詞,係助詞 | `PART_係` |
 
-`extendedPos` is not a drop-in replacement for MeCab dictionary features. For example, a proper noun or number can remain plain `NOUN` when Suzume has no dictionary or structural evidence for a narrower class. See the [API Reference](/docs/api) ExtendedPOS section for the full list.
+`extendedPos` is not a drop-in replacement for MeCab dictionary features. For example, a proper noun or number can remain plain `NOUN` when Suzume has no dictionary or structural evidence for a narrower class. See [Part-of-Speech Labels](/docs/pos-labels#extended-pos) for the full list.

@@ -198,7 +198,6 @@ C++ のモードは `Mode::Normal`、`Mode::Search`、`Mode::Split` です。C �
 ```cpp
 suzume::Options options;
 options.mode = suzume::Mode::Search;
-options.merge_compounds = true;
 
 auto tokenizer = suzume::Tokenizer::create(options);
 if (!tokenizer) {
@@ -217,18 +216,18 @@ C のアクセサーは `suzume_set_mode()` と `suzume_mode()` で、モード�
 
 | C++ `Options` / C フィールド | 既定値 | 意味 |
 |------------------------------|--------|------|
-| `preserve_vu` | `true` | 正規化時に ヴを保持 |
+| `preserve_vu` | `true` | ヴ行をそのまま保持します。`false` にするとバ行に畳み込みます（`ヴァイオリン` → `バイオリン`） |
 | `preserve_case` | `true` | ASCII の大文字／小文字を保持 |
 | `preserve_symbols` | `false` | 句読点などの `SYMBOL` を保持。内容を持つ記号と絵文字は設定にかかわらず `OTHER` として保持 |
 | `mode` | Normal | 解析モード |
-| `lemmatize` | `true` | 修正済み原形を適用 |
+| `lemmatize` | `true` | 元の原形を補正後の原形に置き換えます。`false` では元の原形のまま残り、品詞と活用情報はどちらの場合も計算されます（[詳細](/ja/docs/analysis-modes#normalization-vs-lemma)） |
 | `merge_compounds` | `false` | 連続する複合名詞を結合 |
 | `skip_bundled_user_dictionary` | `false` | 同梱ユーザー辞書の自動読み込みを省略 |
 | `skip_core_dictionary` | `false` | コア辞書の自動読み込みを省略 |
 | `skip_env_config` | `false` | ネイティブのスコアラー環境変数を無視 |
 | `report_scorer_config` | `false` | スコアラー設定を辞書警告へ追加 |
 | `scorer_options`（C は `scorer_options_json`） | 空 / NULL | JSON 形式のスコアラー上書き設定。C++ のフィールドは `std::string` で、C のフィールドが NUL 終端文字列のため、途中に NUL が含まれるとそれ以降は無視されます |
-| `data_directory` | 空 / NULL | 排他的に使う辞書ディレクトリ。空なら通常の探索先を使用。すべてのバインディングにあるわけではなく、Python パッケージは同梱のデータディレクトリに固定し、WASM パッケージにはありません |
+| `data_directory` | 空 / NULL | 排他的に使う辞書ディレクトリ。空なら通常の探索先を使用。すべてのバインディングにあるわけではなく、Python パッケージは同梱のデータディレクトリに固定し、WASM パッケージにはありません。[辞書レイヤー](/ja/docs/user-dictionary#dictionary-layers)を参照 |
 
 通貨・単位記号、矢印、技術記号、絵文字は、既定のオプションでも `OTHER` として残ります。`preserve_symbols` が制御するのは、`。` など句読点系の `SYMBOL` トークンです。
 
@@ -238,7 +237,6 @@ C では構造体を初期化してからフィールドを変更します。
 suzume_options_t options;
 suzume_init_options(&options);
 options.mode = SUZUME_MODE_SEARCH;
-options.merge_compounds = 1;
 suzume_t handle = suzume_create_with_options(&options);
 ```
 
@@ -295,7 +293,7 @@ for (const suzume::Tag& tag : *tags) {
 
 C では `suzume_init_tag_options()` を呼んでからフィールドを変更し、`suzume_generate_tags_with_options()` または対応する `_n` 関数へ渡します。`options` に NULL を渡すことも可能で、同じ既定値を使います。
 
-## ラベル、エラー、辞書
+## ラベル、エラー、辞書 {#labels-errors-and-dictionaries}
 
 C ABI は安定した数値コードを使います。次の関数は静的ラベルを返します。解放しないでください。いずれも NULL を返しません。未知または範囲外のコードに対しては、`suzume_pos_label()` が `"OTHER"`、`suzume_pos_label_ja()` が `"その他"`、`suzume_extended_pos_label()` が `"UNKNOWN"`、2つの活用ラベル関数が `""` を返します。
 
@@ -316,7 +314,7 @@ C++ では同じ値を `suzume::ErrorCode`（`Success`、`InvalidUtf8`、`Dictio
 | `Expected<std::size_t> loadUserDictionary(std::string_view)` | `size_t suzume_load_user_dictionary(handle, data, size)` | UTF-8 TSV ソースを読み込み、登録件数を返す |
 | `Expected<std::size_t> loadBinaryDictionary(std::string_view bytes)` | `size_t suzume_load_binary_dictionary(handle, data, size)` | コンパイル済み `.dic` をメモリから読み込み、登録件数を返す |
 | `Expected<void> clearUserDictionaries()` | `int suzume_clear_user_dictionaries(handle)` | 呼び出し側が追加した辞書を削除。同梱ユーザー辞書は保持 |
-| `hasCoreDictionary()` | `suzume_has_core_dictionary()` | L2 コア辞書が読み込まれているか確認 |
+| `hasCoreDictionary()` | `suzume_has_core_dictionary()` | コア辞書（[L2](/ja/docs/user-dictionary#dictionary-layers)）が読み込まれているか確認 |
 | `dictionaryWarnings()` | `suzume_dictionary_warning_count()`, `suzume_dictionary_warning()` | 読み込み、解析、スコアラーの診断を取得。`dictionaryWarnings()` はコピーした `std::vector<std::string>` を返す |
 
 現在の TSV 行は `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]` 形式です。
@@ -408,6 +406,6 @@ make embedded
 
 ## 関連ページ
 
-- [API リファレンス](/ja/docs/api) — 品詞と `extendedPos` の値。
+- [品詞ラベル](/ja/docs/pos-labels) — 品詞と拡張品詞の値。
 - [ネイティブビルド](/ja/docs/native-build) — ソースビルドのオプション。
 - [はじめに](/ja/docs/getting-started) — その他のバインディング。

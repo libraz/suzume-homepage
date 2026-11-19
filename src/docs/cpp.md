@@ -198,7 +198,6 @@ The modes are `Mode::Normal`, `Mode::Search`, and `Mode::Split` in C++, with mat
 ```cpp
 suzume::Options options;
 options.mode = suzume::Mode::Search;
-options.merge_compounds = true;
 
 auto tokenizer = suzume::Tokenizer::create(options);
 if (!tokenizer) {
@@ -217,18 +216,18 @@ The C accessors are `suzume_set_mode()` and `suzume_mode()`, and the mode type i
 
 | C++ `Options` / C field | Default | Meaning |
 |-------------------------|---------|---------|
-| `preserve_vu` | `true` | Preserve ヴ during normalization |
+| `preserve_vu` | `true` | Keeps the ヴ series as written; `false` folds it to the バ row (`ヴァイオリン` → `バイオリン`) |
 | `preserve_case` | `true` | Preserve ASCII case |
 | `preserve_symbols` | `false` | Keep punctuation-like `SYMBOL` tokens; content symbols and emoji remain `OTHER` either way |
 | `mode` | Normal | Analysis mode |
-| `lemmatize` | `true` | Apply corrected source base forms |
+| `lemmatize` | `true` | Replaces source base forms with corrected ones. When `false`, tokens keep their source base form; POS and conjugation annotations are computed either way ([details](/docs/analysis-modes#normalization-vs-lemma)) |
 | `merge_compounds` | `false` | Merge consecutive noun compounds |
 | `skip_bundled_user_dictionary` | `false` | Skip automatic bundled user-dictionary loading |
 | `skip_core_dictionary` | `false` | Skip automatic core-dictionary loading |
 | `skip_env_config` | `false` | Ignore native scorer environment variables |
 | `report_scorer_config` | `false` | Add scorer configuration to dictionary warnings |
-| `scorer_options` (C: `scorer_options_json`) | empty / NULL | JSON scorer overrides. The C++ field is a `std::string`; text after an embedded NUL is ignored, because the C field is a NUL-terminated string |
-| `data_directory` | empty / NULL | Exclusive dictionary directory; empty uses normal search paths. Not every binding offers it: the Python package fixes it to its bundled data directory and the WASM package has none |
+| `scorer_options` (C: `scorer_options_json`) | empty / NULL | JSON scorer overrides ([keys](/docs/api#scorer-options)). The C++ field is a `std::string`; text after an embedded NUL is ignored, because the C field is a NUL-terminated string |
+| `data_directory` | empty / NULL | Exclusive dictionary directory; empty uses normal search paths. Not every binding offers it: the Python package fixes it to its bundled data directory and the WASM package has none; see [Dictionary Layers](/docs/user-dictionary#dictionary-layers) |
 
 Content-bearing symbols such as currency, units, arrows, technical marks, and emoji remain `OTHER` with the default options. `preserve_symbols` controls punctuation-like `SYMBOL` tokens such as `。`.
 
@@ -238,7 +237,6 @@ In C, initialize the struct before changing fields:
 suzume_options_t options;
 suzume_init_options(&options);
 options.mode = SUZUME_MODE_SEARCH;
-options.merge_compounds = 1;
 suzume_t handle = suzume_create_with_options(&options);
 ```
 
@@ -316,7 +314,7 @@ User-dictionary APIs are additive:
 | `Expected<std::size_t> loadUserDictionary(std::string_view)` | `size_t suzume_load_user_dictionary(handle, data, size)` | Load UTF-8 TSV source and return the installed entry count |
 | `Expected<std::size_t> loadBinaryDictionary(std::string_view bytes)` | `size_t suzume_load_binary_dictionary(handle, data, size)` | Load a compiled `.dic` from memory and return the installed entry count |
 | `Expected<void> clearUserDictionaries()` | `int suzume_clear_user_dictionaries(handle)` | Remove caller-loaded dictionaries; keep the bundled user dictionary |
-| `hasCoreDictionary()` | `suzume_has_core_dictionary()` | Test whether the L2 core dictionary is loaded |
+| `hasCoreDictionary()` | `suzume_has_core_dictionary()` | Test whether the core dictionary ([L2](/docs/user-dictionary#dictionary-layers)) is loaded |
 | `dictionaryWarnings()` | `suzume_dictionary_warning_count()`, `suzume_dictionary_warning()` | Read loading, parsing, and scorer diagnostics; `dictionaryWarnings()` returns a `std::vector<std::string>` of copies |
 
 Current TSV rows use `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`:
@@ -408,6 +406,6 @@ A handle contains mutable analyzer state. Do not run analysis or tag generation 
 
 ## See Also
 
-- [API Reference](/docs/api) for POS and `extendedPos` values.
+- [Part-of-Speech Labels](/docs/pos-labels) for POS and extended POS values.
 - [Native Build & CLI](/docs/native-build) for source-build options.
 - [Getting Started](/docs/getting-started) for the other bindings.

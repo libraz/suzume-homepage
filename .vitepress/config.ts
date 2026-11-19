@@ -96,6 +96,7 @@ const docsNav = [
       { slug: 'python-cli', en: 'Python CLI', ja: 'Python CLI' },
       { slug: 'go', en: 'Go', ja: 'Go' },
       { slug: 'cpp', en: 'C / C++', ja: 'C / C++' },
+      { slug: 'pos-labels', en: 'Part-of-Speech Labels', ja: '品詞ラベル' },
       { slug: 'cli', en: 'Native Developer CLI', ja: 'ネイティブ開発 CLI' },
     ],
   },

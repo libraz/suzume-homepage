@@ -57,18 +57,18 @@ All constructor arguments are keyword-only. Invalid options raise `ValueError`, 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `mode` | `Mode \| str` | `Mode.NORMAL` | Segmentation mode: `normal`, `search`, or `split` |
-| `preserve_vu` | `bool` | `True` | Preserve ヴ variants |
+| `preserve_vu` | `bool` | `True` | Keeps the ヴ series as written; `false` folds it to the バ row (`ヴァイオリン` → `バイオリン`) |
 | `preserve_case` | `bool` | `True` | Preserve ASCII letter case |
 | `preserve_symbols` | `bool` | `False` | Keep punctuation-like `SYMBOL` tokens; content symbols and emoji remain `OTHER` either way |
-| `lemmatize` | `bool` | `True` | Apply post-analysis lemma correction |
+| `lemmatize` | `bool` | `True` | Replaces source base forms with corrected ones. When `False`, tokens keep their source base form; POS and conjugation annotations are computed either way ([details](/docs/analysis-modes#normalization-vs-lemma)) |
 | `merge_compounds` | `bool` | `False` | Merge consecutive noun compounds |
 | `skip_bundled_user_dictionary` | `bool` | `False` | Skip the bundled user dictionary |
 | `skip_core_dictionary` | `bool` | `False` | Skip the bundled core dictionary |
 | `skip_env_config` | `bool` | `False` | Ignore scorer configuration environment variables |
 | `report_scorer_config` | `bool` | `False` | Add scorer configuration diagnostics to `dictionary_warnings` |
-| `scorer_options` | `str \| dict \| None` | `None` | Scorer overrides as a JSON string or mapping |
+| `scorer_options` | `str \| dict \| None` | `None` | Scorer overrides as a JSON string or mapping; [keys](/docs/api#scorer-options) |
 
-Boolean options accept only `True` or `False`; `Suzume(preserve_vu="false")` raises `ValueError: invalid preserve_vu: "false" (expected a boolean)`. `mode` accepts exactly `normal`, `search`, or `split` (a `Mode` member or its string value). An installed wheel always loads its bundled dictionaries from the package directory. There is no `data_directory` argument, and a wheel never consults `SUZUME_DATA_DIR` or `~/.suzume`. A source checkout that has no bundled `.dic` files falls back to the native library's search order.
+Boolean options accept only `True` or `False`; `Suzume(preserve_vu="false")` raises `ValueError: invalid preserve_vu: "false" (expected a boolean)`. `mode` accepts exactly `normal`, `search`, or `split` (a `Mode` member or its string value). An installed wheel always loads its bundled dictionaries from the package directory. There is no `data_directory` argument, and a wheel never consults `SUZUME_DATA_DIR` or `~/.suzume`. A source checkout that has no bundled `.dic` files falls back to the native library's search order. [Dictionary Layers](/docs/user-dictionary#dictionary-layers) compares where each binding reads its dictionaries from.
 
 Content-bearing symbols such as currency, units, arrows, technical marks, and emoji remain `OTHER` by default. `preserve_symbols` controls punctuation-like `SYMBOL` tokens such as `。`.
 
@@ -76,8 +76,8 @@ Content-bearing symbols such as currency, units, arrows, technical marks, and em
 from suzume import Mode, Suzume
 
 with Suzume(
-    mode=Mode.SEARCH,
-    merge_compounds=True,
+    mode=Mode.NORMAL,
+    merge_compounds=True,  # merges noun compounds without search mode
     skip_env_config=True,
     scorer_options={"unary": {"noun_prior": 0.25}},
 ) as analyzer:
@@ -129,11 +129,11 @@ The return value is an `AnalysisResult` dataclass (`frozen=True, slots=True, kw_
 | `is_low_info` | `bool` | Whether the word is marked as low information |
 | `is_unknown` | `bool` | Whether the token is an unknown-word candidate |
 | `is_from_dictionary` | `bool` | Whether the match came from any dictionary |
-| `score` | `float` | Candidate score used by the analyzer |
+| `score` | `float` | Cost the analyzer assigned to the token; lower is more likely, and values are not comparable across inputs |
 
 `conj_type` can be `None` even for a token that conjugates, such as the adjective `美しかっ`, which has `conj_form` `連用形`. Use `pos`, `extended_pos`, and `conj_form` to judge the form.
 
-See the [API Reference](/docs/api) for the `pos` and `extended_pos` values.
+See [Part-of-Speech Labels](/docs/pos-labels) for the `pos` and `extended_pos` values.
 
 ## Tag generation
 
