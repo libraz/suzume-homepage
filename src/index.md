@@ -16,6 +16,8 @@ hero:
 
 <HomeHero />
 
+<TypewriterDemo />
+
 <div id="demo"></div>
 
 <UseCaseDemo />
