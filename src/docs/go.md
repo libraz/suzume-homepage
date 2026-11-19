@@ -104,7 +104,7 @@ Output:
 An instance holds native mutable state and is not safe for concurrent calls. Use one instance per goroutine, or serialize access; separate instances may run concurrently, and creating one is inexpensive.
 
 ::: tip Embedded dictionaries
-At package init, the embedded dictionaries are written to a content-addressed cache directory and exposed to the core via `SUZUME_DATA_DIR`. If you set `SUZUME_DATA_DIR` yourself before the program starts, your directory is respected and the embedded copies are not used.
+At package init, the embedded dictionaries are written to a content-addressed directory under the user cache directory, and each instance passes that directory to the core as its data directory. The package does not set `SUZUME_DATA_DIR`. If you set `SUZUME_DATA_DIR` yourself, an instance created while it is set reads that directory instead and reports it in `DictionaryWarnings()`.
 :::
 
 ## Analysis modes
@@ -140,7 +140,7 @@ The available modes are `ModeNormal` (default), `ModeSearch`, and `ModeSplit`. S
 | `ReportScorerConfig` | `bool` | `false` | Add scorer configuration diagnostics to `DictionaryWarnings()` |
 | `SkipEnvConfig` | `bool` | `false` | Ignore scorer configuration environment variables |
 | `ScorerOptions` | `string` | empty | JSON text with scorer overrides, applied after environment configuration |
-| `DataDirectory` | `string` | empty | Load dictionaries only from this directory |
+| `DataDirectory` | `string` | empty | Load dictionaries only from this directory instead of the embedded ones |
 
 `ScorerOptions` must contain valid JSON. An invalid value makes `NewWithOptions()` return a `*suzume.Error` with `ErrorCodeParse`. `SkipEnvConfig` disables environment configuration but does not disable `ScorerOptions`.
 
@@ -149,8 +149,8 @@ The core and bundled user dictionaries come from one location, chosen as follows
 | `DataDirectory` | `SUZUME_DATA_DIR` | Dictionaries are read from |
 |-----------------|-------------------|----------------------------|
 | non-empty | any | `DataDirectory` only |
-| empty | set before startup | `SUZUME_DATA_DIR` |
-| empty | unset | The embedded copies, staged in the cache directory at package init |
+| empty | set when the instance is created | `SUZUME_DATA_DIR`, reported in `DictionaryWarnings()` |
+| empty | unset | The embedded copies, staged in the user cache directory at package init |
 
 `Mode()` reports the current mode. `SetMode()` changes it without reloading dictionaries and returns a `*suzume.Error` with `ErrorCodeInvalidInput` for a mode outside the three above. After `Close()`, `Mode()` returns `ModeInvalid`.
 
@@ -346,7 +346,7 @@ if err != nil {
 
 Both loaders return a non-nil `error` when loading fails, and the instance keeps the dictionaries it already had. Empty data is rejected: `LoadUserDictionary()` fails with `ErrorCodeInvalidInput` and `LoadBinaryDictionary()` with `ErrorCodeDictionaryLoadFailed`, both with the message `Empty dictionary data`. Loads accumulate until `ClearUserDictionaries()`.
 
-`DictionaryWarnings()` returns warnings from automatic loading at instance creation and later source/binary dictionary loads, or `nil` when there are none. A partially accepted source dictionary can therefore return no error while still adding a warning:
+`DictionaryWarnings()` returns warnings from automatic loading at instance creation and later source/binary dictionary loads, or `nil` when there are none; a default `New()` has none. A partially accepted source dictionary can therefore return no error while still adding a warning:
 
 ```go
 for _, w := range s.DictionaryWarnings() {

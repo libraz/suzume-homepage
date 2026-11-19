@@ -104,7 +104,7 @@ func main() {
 インスタンスはネイティブ側の可変状態を保持しており、並行呼び出しには安全ではありません。ゴルーチンごとに 1 インスタンスを使うか、アクセスを直列化してください。別々のインスタンスは並行に動作でき、作成コストも小さいです。
 
 ::: tip 埋め込み辞書
-パッケージの init 時に、埋め込まれた辞書はコンテンツアドレス方式のキャッシュディレクトリへ書き出され、`SUZUME_DATA_DIR` 経由でコアに渡されます。プログラム開始前に自分で `SUZUME_DATA_DIR` を設定していればそちらが優先され、埋め込み辞書は使われません。
+パッケージの init 時に、埋め込まれた辞書はユーザーキャッシュディレクトリ配下のコンテンツアドレス方式のディレクトリへ書き出され、各インスタンスはそのディレクトリをデータディレクトリとしてコアに渡します。パッケージが `SUZUME_DATA_DIR` を設定することはありません。自分で `SUZUME_DATA_DIR` を設定した場合、設定中に作成したインスタンスはそのディレクトリを読み込み、そのことを `DictionaryWarnings()` で通知します。
 :::
 
 ## 解析モード
@@ -140,7 +140,7 @@ defer s.Close()
 | `ReportScorerConfig` | `bool` | `false` | スコアラー設定の診断を `DictionaryWarnings()` に追加 |
 | `SkipEnvConfig` | `bool` | `false` | スコアラー設定用の環境変数を無視 |
 | `ScorerOptions` | `string` | 空文字列 | 環境設定の後に適用する、スコアラー上書き用の JSON テキスト |
-| `DataDirectory` | `string` | 空文字列 | このディレクトリだけから辞書を読み込み |
+| `DataDirectory` | `string` | 空文字列 | 埋め込み辞書の代わりに、このディレクトリだけから辞書を読み込み |
 
 `ScorerOptions` には有効な JSON を指定してください。無効な値を指定すると `NewWithOptions()` は `ErrorCodeParse` を持つ `*suzume.Error` を返します。`SkipEnvConfig` は環境設定を無効にしますが、`ScorerOptions` は無効にしません。
 
@@ -149,8 +149,8 @@ defer s.Close()
 | `DataDirectory` | `SUZUME_DATA_DIR` | 辞書の読み込み元 |
 |-----------------|-------------------|------------------|
 | 空でない | どちらでも | `DataDirectory` のみ |
-| 空 | 起動前に設定済み | `SUZUME_DATA_DIR` |
-| 空 | 未設定 | 内蔵コピー（パッケージの init 時にキャッシュディレクトリへ展開） |
+| 空 | インスタンス作成時に設定済み | `SUZUME_DATA_DIR`（`DictionaryWarnings()` で通知） |
+| 空 | 未設定 | 内蔵コピー（パッケージの init 時にユーザーキャッシュディレクトリへ展開） |
 
 `Mode()` は現在のモードを返します。`SetMode()` は辞書を読み直さずにモードを変更し、3 つ以外のモードには `ErrorCodeInvalidInput` を持つ `*suzume.Error` を返します。`Close()` の後の `Mode()` は `ModeInvalid` を返します。
 
@@ -346,7 +346,7 @@ if err != nil {
 
 どちらのローダーも、読み込みに失敗すると非 nil の `error` を返し、インスタンスはそれまでの辞書を保ちます。空のデータは拒否され、`LoadUserDictionary()` は `ErrorCodeInvalidInput`、`LoadBinaryDictionary()` は `ErrorCodeDictionaryLoadFailed` で、どちらもメッセージは `Empty dictionary data` です。読み込みは `ClearUserDictionaries()` まで累積されます。
 
-`DictionaryWarnings()` は、インスタンス作成時の自動読み込みと、その後のソース／バイナリ辞書読み込みで発生した警告を返します（ない場合は `nil`）。一部の行だけを受理したソース辞書は、エラーを返さずに警告を追加する場合があります。
+`DictionaryWarnings()` は、インスタンス作成時の自動読み込みと、その後のソース／バイナリ辞書読み込みで発生した警告を返します（ない場合は `nil`。既定の `New()` では警告はありません）。一部の行だけを受理したソース辞書は、エラーを返さずに警告を追加する場合があります。
 
 ```go
 for _, w := range s.DictionaryWarnings() {
