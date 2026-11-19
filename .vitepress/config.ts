@@ -15,7 +15,7 @@ type Locale = 'en' | 'ja'
 const SEO: Record<Locale, { title: string; description: string }> = {
   en: {
     title: 'Suzume: Japanese Tokenizer in WebAssembly for the Browser',
-    description: `Split Japanese text into words with part-of-speech tags and lemmas in the browser. The WebAssembly tokenizer is under ${sizeLabelText} gzipped and needs no server.`
+    description: `Split Japanese text into words with part-of-speech tags and base forms in the browser. The WebAssembly tokenizer is under ${sizeLabelText} gzipped and needs no server.`
   },
   ja: {
     title: 'Suzume - ブラウザで動く日本語トークナイザー',
