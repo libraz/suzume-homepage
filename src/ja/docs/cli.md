@@ -123,7 +123,7 @@ suzume-cli -m split "API開発と高層ビル群"
 
 | 変数 | 効果 |
 |----------|--------|
-| `SUZUME_DATA_DIR` | `analyze` が `core.dic` と `user.dic` を探すデータルート。`dict lookup` は `core/*.tsv` と `user/*.tsv` を探します。未設定の場合は `~/.suzume`、インストール先、`./data` の順に探します |
+| `SUZUME_DATA_DIR` | データルート。`analyze` は `core.dic` と `user.dic` をまずここで探し、続いて `~/.suzume`、インストール先のデータディレクトリ（`<prefix>/share/suzume`）、`/usr/local/share/suzume`、`/usr/share/suzume`、`./data` の順に探して、ファイルごとに最初に見つかったものを読み込みます（Windows ではホームとシステムのパスの代わりに `%USERPROFILE%\.suzume` と `%ProgramData%\suzume` を探します）。`dict lookup` は `./data` の代わりにこのルート配下の `core/*.tsv` と `user/*.tsv` を読みます |
 | `SUZUME_DEBUG` | stderr に出すデバッグログのレベル。`1` が基本、`2` が詳細、`3` がトレース。`--debug` はレベル `1` を設定します。`ENABLE_DEBUG_LOG` を有効にしたビルドでのみ働きます（ネイティブビルドでは既定で有効） |
 | `SUZUME_SCORER_CONFIG` | スコアラーオプションを上書きする JSON ファイルのパス |
 | `SUZUME_SCORER_{SECTION}_{KEY}` | スコアラーオプションを 1 つ上書きします。`SECTION` は `JOIN`、`SPLIT`、`UNARY`、`BIGRAM`、`VERB`、`INFL` のいずれか、`KEY` はオプションのフィールド名です |
@@ -260,11 +260,9 @@ suzume-cli dict -i user.tsv
 
 行形式は `surface<TAB>POS[<TAB>conj_type][<TAB>lemma]` です。活用型は省略可能で、活用形を展開させる場合に指定します。第3列が既知の活用型でなければ原形として扱われます。完全な形式は [ユーザー辞書](/ja/docs/user-dictionary) を参照してください。
 
-**品詞（POS）:** `NOUN`、`PROPN`、`VERB`、`ADJ`／`ADJECTIVE`、`ADV`／`ADVERB`、`PARTICLE`、`AUX`／`AUXILIARY`、`CONJUNCTION`、`DETERMINER`、`PRONOUN`、`PREFIX`、`SUFFIX`、`INTERJECTION`、`SYMBOL`／`SYM`、`OTHER`
+**品詞（POS）:** 実行時のラベル `NOUN`、`VERB`、`ADJ`、`ADV`、`PARTICLE`、`AUX`、`CONJ`、`DET`、`PRON`、`PREFIX`、`SUFFIX`、`INTJ`、`SYMBOL`、`OTHER`、長い別名の `ADJECTIVE`、`ADVERB`、`AUXILIARY`、`CONJUNCTION`、`DETERMINER`、`ADNOMINAL`、`PRONOUN`、`INTERJECTION`、`SYM`、固有名詞用の `PROPN` と `PROPER_NOUN`、`OTHER` として格納される `PHRASE`、および `名詞` や `動詞` などの日本語名を受け付けます。大文字と小文字は区別されます。一覧表は [品詞の値](/ja/docs/user-dictionary#品詞の値) を参照してください。
 
-この辞書ファイル用の品詞語彙は、解析 API が返す実行時の `Morpheme.pos` 値（`NOUN`, `VERB`, `ADJ`, `ADV`, ...）よりも意図的に細かく分かれています。
-
-**活用型:** 動詞・形容詞用の `ICHIDAN`, `GODAN_KA`, `GODAN_GA`, `GODAN_SA`, `GODAN_TA`, `GODAN_NA`, `GODAN_BA`, `GODAN_MA`, `GODAN_RA`, `GODAN_WA`, `SURU`, `KURU`, `I_ADJ`, `NA_ADJ` に加えて、マーカーの `INTJ`（感動詞）と `FAMILY`／`GIVEN`（姓と名）を受け付けます。パーサーが受け付けるのはこの集合だけです。詳しくは [活用型](/ja/docs/user-dictionary#活用型) を参照してください。
+**活用型:** 動詞・形容詞用の `ICHIDAN`、`GODAN_KA`、`GODAN_GA`、`GODAN_SA`、`GODAN_TA`、`GODAN_NA`、`GODAN_BA`、`GODAN_MA`、`GODAN_RA`、`GODAN_WA`、`SURU`、`KURU`、`I_ADJ`、`NA_ADJ` に加えて、マーカーの `INTJ`（感動詞）と `FAMILY`／`GIVEN`（姓と名）を受け付けます。各値には PascalCase の表記（`Ichidan`、`GodanKa`、…、`Suru`、`Kuru`、`IAdjective`、`NaAdjective`、`Interjection`、`ProperFamily`、`ProperGiven`）もあり、マーカーは `INTERJECTION`、`PROPER_FAMILY`、`PROPER_GIVEN` も受け付けます。`NONE` は活用型なしを表します。大文字と小文字は区別されます。詳しくは [活用型](/ja/docs/user-dictionary#活用型) を参照してください。
 
 ### バイナリ形式
 

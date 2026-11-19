@@ -123,7 +123,7 @@ The global `-v, --version` and `-h, --help` flags are also available. Long optio
 
 | Variable | Effect |
 |----------|--------|
-| `SUZUME_DATA_DIR` | Data root that `analyze` searches for `core.dic` and `user.dic`, and that `dict lookup` searches for `core/*.tsv` and `user/*.tsv`. When unset, the search continues through `~/.suzume`, the install directory, and `./data` |
+| `SUZUME_DATA_DIR` | Data root. `analyze` looks for `core.dic` and `user.dic` here first, then in `~/.suzume`, the install data directory (`<prefix>/share/suzume`), `/usr/local/share/suzume`, `/usr/share/suzume`, and `./data`, and loads each file from the first directory that has it (on Windows, `%USERPROFILE%\.suzume` and `%ProgramData%\suzume` replace the home and system paths). `dict lookup` reads `core/*.tsv` and `user/*.tsv` under this root instead of `./data` |
 | `SUZUME_DEBUG` | Debug log level written to stderr: `1` basic, `2` detailed, `3` trace. `--debug` sets level `1`. Effective only in builds with `ENABLE_DEBUG_LOG` (on by default for native builds) |
 | `SUZUME_SCORER_CONFIG` | Path to a JSON file of scorer-option overrides |
 | `SUZUME_SCORER_{SECTION}_{KEY}` | Overrides one scorer option. `SECTION` is `JOIN`, `SPLIT`, `UNARY`, `BIGRAM`, `VERB`, or `INFL`; `KEY` is the option field name |
@@ -260,11 +260,9 @@ Dictionary source files use TSV format:
 
 Rows use `surface<TAB>POS[<TAB>conj_type][<TAB>lemma]`. The conjugation type is optional; provide it when the loader should expand inflected forms. A third field that is not a recognized conjugation type is treated as the lemma. See [User Dictionaries](/docs/user-dictionary) for the complete format.
 
-**POS values:** `NOUN`, `PROPN`, `VERB`, `ADJ`/`ADJECTIVE`, `ADV`/`ADVERB`, `PARTICLE`, `AUX`/`AUXILIARY`, `CONJUNCTION`, `DETERMINER`, `PRONOUN`, `PREFIX`, `SUFFIX`, `INTERJECTION`, `SYMBOL`/`SYM`, `OTHER`
+**POS values:** the runtime labels `NOUN`, `VERB`, `ADJ`, `ADV`, `PARTICLE`, `AUX`, `CONJ`, `DET`, `PRON`, `PREFIX`, `SUFFIX`, `INTJ`, `SYMBOL`, `OTHER`; the long aliases `ADJECTIVE`, `ADVERB`, `AUXILIARY`, `CONJUNCTION`, `DETERMINER`, `ADNOMINAL`, `PRONOUN`, `INTERJECTION`, `SYM`; `PROPN` and `PROPER_NOUN` for proper nouns; `PHRASE`, stored as `OTHER`; and the Japanese names such as `名詞` and `動詞`. Values are case-sensitive. See [Part-of-speech Values](/docs/user-dictionary#part-of-speech-values) for the full table.
 
-This dictionary-file POS vocabulary is deliberately more explicit than the abbreviated runtime `Morpheme.pos` values (`NOUN`, `VERB`, `ADJ`, `ADV`, ...) returned by the analysis APIs.
-
-**Conjugation types:** `ICHIDAN`, `GODAN_KA`, `GODAN_GA`, `GODAN_SA`, `GODAN_TA`, `GODAN_NA`, `GODAN_BA`, `GODAN_MA`, `GODAN_RA`, `GODAN_WA`, `SURU`, `KURU`, `I_ADJ`, `NA_ADJ` for verbs and adjectives, plus the markers `INTJ` (interjection) and `FAMILY` / `GIVEN` (family and given names). The parser accepts exactly this set; see [Conjugation Types](/docs/user-dictionary#conjugation-types).
+**Conjugation types:** `ICHIDAN`, `GODAN_KA`, `GODAN_GA`, `GODAN_SA`, `GODAN_TA`, `GODAN_NA`, `GODAN_BA`, `GODAN_MA`, `GODAN_RA`, `GODAN_WA`, `SURU`, `KURU`, `I_ADJ`, `NA_ADJ` for verbs and adjectives, plus the markers `INTJ` (interjection) and `FAMILY` / `GIVEN` (family and given names). Each value also has a PascalCase spelling (`Ichidan`, `GodanKa`, …, `Suru`, `Kuru`, `IAdjective`, `NaAdjective`, `Interjection`, `ProperFamily`, `ProperGiven`), and the markers also accept `INTERJECTION`, `PROPER_FAMILY`, and `PROPER_GIVEN`. `NONE` means no conjugation type. Values are case-sensitive; see [Conjugation Types](/docs/user-dictionary#conjugation-types).
 
 ### Binary Format
 
