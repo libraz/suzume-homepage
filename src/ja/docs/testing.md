@@ -81,10 +81,10 @@ make test-race
 suzume-cli test "東京スカイツリー" --expect "東京,スカイツリー"
 
 # ファイルからテストを実行
-suzume-cli test -f tests.tsv
+suzume-cli test --file tests.tsv
 
 # ユーザー辞書を指定
-suzume-cli test -f tests.tsv -d user.dic
+suzume-cli test --file tests.tsv -d user.dic
 
 ```
 
@@ -194,7 +194,7 @@ CLI でバッチテストを実行する場合の入力形式です。
 次のコマンドで実行します。
 
 ```bash
-suzume-cli test -f tests.tsv
+suzume-cli test --file tests.tsv
 ```
 
 各テストの結果と合格/不合格の集計が表示されます。
@@ -211,7 +211,7 @@ suzume-cli test benchmark
 suzume-cli test benchmark --iterations=5 --samples=3 --warmup=2
 
 # カスタムコーパスを使用
-suzume-cli test benchmark -f corpus.txt
+suzume-cli test benchmark --file corpus.txt
 ```
 
 初期化時間、初回解析レイテンシ、定常状態の中央値、バイトスループット、テキストあたりのレイテンシ、ピーク RSS などが出力されます。複数サンプルを使うことで、一時的な揺れの影響を抑えた中央値を確認できます。

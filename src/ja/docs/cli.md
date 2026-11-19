@@ -13,10 +13,13 @@ Python ホイールは、解析に絞った別の `suzume` コマンドをイン
 
 ## CLI 概要
 
-`suzume-cli` には `analyze`、`dict`、`test` の3つのサブコマンドがあり、これに加えてユーティリティコマンドとして `version` と `help` を備えています。
+`suzume-cli` には `analyze`、`dict`、`test` の3つのサブコマンドがあり、これに加えてユーティリティコマンドとして `version` と `help` を備えています。`suzume-cli --version` は `suzume-cli <version>` の 1 行だけを出力します。`suzume-cli --help` の出力は次のとおりです。
 
-```
-suzume-cli [command] [options] [arguments]
+```text
+suzume-cli - Japanese tokenizer
+
+Usage:
+  suzume-cli [command] [options] [arguments]
 
 Commands:
   analyze     Tokenize text (default)
@@ -24,6 +27,52 @@ Commands:
   test        Verification and testing
   version     Show version information
   help        Show this help
+
+Global Options:
+  -d, --dictionary PATH             Load user dictionary (can specify multiple)
+  -m, --mode MODE                   Analysis mode: normal, search, split
+  -f, --format FMT                  Output format: tsv (default), json, chasen, tags
+  -V, --verbose                     Verbose output
+  -VV, --very-verbose               Very verbose output (includes lattice dump)
+  --debug                           Write lattice diagnostics to stderr; preserves the selected output format
+  --skip-core-dictionary            Skip the auto-loaded core.dic
+  --skip-bundled-user-dictionary    Skip only the bundled user.dic; -d dictionaries still load
+  --skip-env-config                 Ignore scorer configuration environment variables
+  --compare                         Write user-dictionary comparison diagnostics to stderr; preserves output format
+  --no-preserve-vu                  Normalize ヴ to ビ etc. (default: preserve)
+  --no-preserve-case                Convert ASCII to lowercase (default: preserve)
+  --preserve-symbols                Keep punctuation-like SYMBOL tokens (emoji and content symbols stay OTHER either way)
+  --no-lemmatize                    Keep dictionary base forms without post-analysis correction
+  --merge-compounds                 Merge consecutive noun compounds
+  --tag-no-exclude-particles        Keep particles in tag output
+  --tag-no-exclude-auxiliaries      Keep auxiliaries in tag output
+  --tag-no-exclude-formal-nouns     Keep formal nouns in tag output
+  --tag-no-exclude-low-info         Keep low-information words in tag output
+  --tag-exclude-basic               Exclude hiragana-only basic words
+  --tag-no-remove-duplicates        Keep duplicate tags
+  --tag-no-use-base-form            Use the surface instead of the base form for tags
+  --tag-pos-filter NAME             Keep only NOUN, VERB, ADJ, ADV, PARTICLE, or AUX (repeatable)
+  --tag-min-length N                Minimum tag length (default: 2)
+  --tag-max-tags N                  Maximum tags (default: 0, unlimited)
+  -h, --help                        Show help
+  -v, --version                     Show version
+
+Long options that take a value also accept --option=value.
+
+Environment:
+  SUZUME_DEBUG           Debug level: 1=basic, 2=detailed, 3=trace
+  SUZUME_SCORER_CONFIG   Path to a scorer-options JSON file
+  SUZUME_SCORER_{SECTION}_{KEY}
+                         Override one scorer option; sections are JOIN, SPLIT,
+                         UNARY, BIGRAM, VERB, and INFL
+
+Examples:
+  suzume-cli "text"                  Analyze text
+  suzume-cli analyze -f json "text"  Analyze with JSON output
+  suzume-cli dict compile user.tsv   Compile dictionary
+  suzume-cli dict -i user.tsv        Interactive dictionary editor
+
+Use 'suzume-cli [command] --help' for command-specific help.
 ```
 
 ## analyze
@@ -41,22 +90,21 @@ suzume-cli analyze "東京スカイツリーに行きました"
 echo "東京スカイツリーに行きました" | suzume-cli
 ```
 
-位置引数を渡すと、CLI はそれらを半角スペース 1 つで連結します。引数がなく非対話的な標準入力がある場合は、1 つの文書として読み込みます。解析前に先頭の UTF-8 BOM と末尾の LF 1 個（または CRLF）を取り除き、途中の改行は保持します。
+位置引数を渡すと、CLI はそれらを半角スペース 1 つで連結します。引数がなく非対話的な標準入力がある場合は、1 つの文書として読み込みます。解析前に先頭の UTF-8 BOM と末尾の LF 1 個（または CRLF）を取り除き、途中の改行は保持します。引数がなく標準入力が対話的な端末の場合は、`suzume-cli: error: no input text provided` と出力して終了コード `2` で終わります。明示的な空文字列（`""`）と、空または改行のみの標準入力は有効な入力で、何も出力せず終了コード `0` で終わります。
 
 ### 出力形式
 
-`-f, --format` フラグで出力の形を選びます。
+`-f, --format` フラグで出力の形を選びます。既定は `tsv` です。TAB 区切りの形式では、フィールド内のバックスラッシュ、TAB、CR、LF を `\\`、`\t`、`\r`、`\n` にエスケープします。
 
 | 形式 | 説明 |
 |--------|-------------|
-| `morpheme` | 既定。`表層形` TAB `品詞` TAB `原形` TAB `開始位置` TAB `終了位置` |
 | `tags` | 内容語の `タグ` TAB `品詞` の組（[タグ抽出](#tag-extraction)を参照） |
 | `json` | 解析・デバッグ用フィールドを含む構造化 JSON |
-| `tsv` | `表層形` TAB `品詞` TAB `原形` TAB `開始位置` TAB `終了位置` |
-| `chasen` | ChaSen 風の形式（日本語の品詞名と活用情報） |
+| `tsv` | 既定。`表層形` TAB `品詞` TAB `原形` TAB `開始位置` TAB `終了位置` |
+| `chasen` | ChaSen 風の形式（日本語の品詞名と活用情報。活用の列は活用情報を持つトークンだけが埋まり、それ以外は `*`） |
 
 ```bash
-# 既定: 表層形 TAB 品詞 TAB 原形 TAB 開始位置 TAB 終了位置
+# 既定（tsv）: 表層形 TAB 品詞 TAB 原形 TAB 開始位置 TAB 終了位置
 # （実際の列区切りはタブ。ここでは見やすさのためスペースで揃えています）
 suzume-cli "食べている"
 # 食べ    VERB        食べる    0    2
@@ -72,14 +120,14 @@ suzume-cli -f tags "東京スカイツリーに行きました"
 # スカイツリー    NOUN
 # 行く            VERB
 
-# TSV（全フィールド: 表層形, 品詞, 原形, 開始位置, 終了位置）
+# TSV を明示（表層形, 品詞, 原形, 開始位置, 終了位置）
 suzume-cli -f tsv "食べている"
 
 # ChaSen 風の形式（日本語品詞、活用情報）
 suzume-cli -f chasen "食べている"
 ```
 
-JSON 出力は、トップレベルに `input`、`normalized_text`、`morphemes` を持つオブジェクトです。各トークンには `surface`、`pos`、`lemma`、`start`、`end`、`extended_pos`、`is_user_dict`、`is_formal_noun`、`is_low_info`、`is_unknown`、`is_from_dictionary`、`score` が含まれます。`start` と `end` は `normalized_text` 内の Unicode コードポイントオフセットです。
+JSON 出力は、トップレベルに `input`、`normalized_text`、`morphemes` を持つオブジェクトです。各トークンには `surface`、`pos`、`base_form`、`pos_ja`、`conj_type`、`conj_form`、`extended_pos`、`start`、`end`、`is_user_dict`、`is_formal_noun`、`is_low_info`、`is_unknown`、`is_from_dictionary`、`score` がこの順で含まれます。`conj_type` と `conj_form` は該当がなければ `null` です。`start` と `end` は `normalized_text` 内の Unicode コードポイントオフセットです。
 
 ### 解析モード
 
@@ -101,23 +149,23 @@ suzume-cli -m split "API開発と高層ビル群"
 
 | オプション | 説明 |
 |--------|-------------|
-| `-f, --format FMT` | 出力形式: `morpheme`, `tags`, `json`, `tsv`, `chasen` |
+| `-f, --format FMT` | 出力形式: `tsv`（既定）, `json`, `chasen`, `tags` |
 | `-m, --mode MODE` | 解析モード: `normal`, `search`, `split` |
-| `-d, --dict PATH` | ユーザー辞書を読み込み（複数指定可） |
+| `-d, --dictionary PATH` | ユーザー辞書を読み込み（複数指定可） |
 | `--no-lemmatize` | 解析後の原形補正を無効化。辞書由来の原形と活用・品詞情報は保持 |
 | `--merge-compounds` | 連続する名詞複合語を結合（既定は無効） |
-| `--normalize-vu` | ヴをビなどに正規化（既定: 保持） |
-| `--lowercase` | ASCII を小文字に変換（既定: 保持） |
+| `--no-preserve-vu` | ヴをビなどに正規化（既定: 保持） |
+| `--no-preserve-case` | ASCII を小文字に変換（既定: 保持） |
 | `--preserve-symbols` | 句読点などの `SYMBOL` を出力に保持（既定：除去）。内容を持つ記号と絵文字は設定にかかわらず `OTHER` として保持 |
-| `--no-user-dict` | ユーザー辞書を無効化 |
-| `--no-core-dict` | コア辞書を無効化 |
+| `--skip-bundled-user-dictionary` | 同梱の `user.dic` を読み込まない（`-d` で指定した辞書は読み込まれる） |
+| `--skip-core-dictionary` | 自動で読み込まれる `core.dic` を読み込まない |
 | `--skip-env-config` | スコアラー設定用の環境変数を無視 |
 | `--compare` | ユーザー辞書あり/なしの比較（診断は stderr に出力され、出力形式は変わらない） |
 | `--debug` | ラティス候補とスコアを表示（stderr に出力され、出力形式は変わらない） |
 | `-V, --verbose` | 詳細出力 |
 | `-VV, --very-verbose` | より詳細な出力（ラティスダンプを含む） |
 
-グローバルフラグとして `-v, --version` と `-h, --help` も使えます。値を取る長いオプションは `--option=value` 形式でも指定できます（例: `--mode=search`、`--tag-min-length=1`）。
+グローバルフラグとして `-v, --version` と `-h, --help` も使えます。`--format` や `--mode` に未対応の値を渡すと使い方エラー（終了コード `2`）になります（例: `suzume-cli: error: invalid mode: fast (expected one of: normal, search, split)`）。値を取る長いオプションは `--option=value` 形式でも指定できます（例: `--mode=search`、`--tag-min-length=1`）。
 
 ### 環境変数
 
@@ -134,27 +182,47 @@ JSON ファイルに未知のセクションやキーがあると、無視せず
 
 ### タグ抽出 {#tag-extraction}
 
-`-f tags` を指定すると、Suzume は内容語のタグを抽出し、情報量の少ないトークンを既定で除きます。次のフラグでタグ集合に何を残すかを調整できます。
+`-f tags` を指定すると、Suzume は内容語のタグを抽出し、情報量の少ないトークンを既定で除きます。次のフラグでタグ集合に何を残すかを調整できます。`--tag-*` フラグは `-f tags` と一緒にしか使えません。ほかの形式と組み合わせると、`analyze` は `suzume-cli: error: --tag-* options require -f tags` と出力して終了コード `2` で終わります。
 
 | オプション | 既定 | 説明 |
 |--------|---------|-------------|
-| `--include-particles` | 無効 | 助詞をタグに残す |
-| `--include-auxiliaries` | 無効 | 助動詞をタグに残す |
-| `--include-formal-nouns` | 無効 | 形式名詞（こと、もの等）を残す |
-| `--include-low-info` | 無効 | 情報量の少ないトークンを残す |
-| `--tag-keep-duplicates` | 無効 | 重複を除去せずそのまま残す |
-| `--tag-use-surface` | 無効 | 原形ではなく表層形を使う |
-| `--tag-pos POS` | すべて | 1 つの品詞（`noun`、`verb`、`adjective`、`adverb`、`particle`、`auxiliary`）を残す。複数指定可。助詞・助動詞には対応する `--include-*` も必要 |
+| `--tag-no-exclude-particles` | 無効 | 助詞をタグに残す |
+| `--tag-no-exclude-auxiliaries` | 無効 | 助動詞をタグに残す |
+| `--tag-no-exclude-formal-nouns` | 無効 | 形式名詞（こと、もの等）を残す |
+| `--tag-no-exclude-low-info` | 無効 | 情報量の少ないトークンを残す |
+| `--tag-no-remove-duplicates` | 無効 | 重複を除去せずそのまま残す |
+| `--tag-no-use-base-form` | 無効 | 原形ではなく表層形を使う |
+| `--tag-pos-filter NAME` | すべて | 1 つの品詞（`NOUN`、`VERB`、`ADJ`、`ADV`、`PARTICLE`、`AUX`）を残す。複数指定可。`PARTICLE` や `AUX` を指定すれば、追加のフラグなしでそれらを残す |
 | `--tag-exclude-basic` | 無効 | 原形がひらがなのみのタグを除外 |
-| `--tag-min-length LENGTH` | `2` | タグの最小文字数 |
-| `--tag-max-tags MAX` | `0` | タグの最大数（`0` = 無制限） |
+| `--tag-min-length N` | `2` | タグの最小文字数 |
+| `--tag-max-tags N` | `0` | タグの最大数（`0` = 無制限） |
+
+未知の名前を渡すと `suzume-cli: error: invalid --tag-pos-filter value: noun (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)` と出力して終了コード `2` で終わります。
 
 ```bash
 # 助詞と助動詞を残し、1文字のタグも許可
-suzume-cli -f tags --include-particles --include-auxiliaries --tag-min-length 1 "本を読む"
+suzume-cli -f tags --tag-no-exclude-particles --tag-no-exclude-auxiliaries --tag-min-length 1 "本を読む"
+# 本    NOUN
+# を    PARTICLE
+# 読む  VERB
+
+# 助詞と助動詞だけを残す
+suzume-cli -f tags --tag-pos-filter PARTICLE --tag-pos-filter AUX --tag-min-length 1 "本を読む"
+# を    PARTICLE
 
 # 表層形を使い、先頭5件のタグに絞る
-suzume-cli -f tags --tag-use-surface --tag-max-tags 5 "東京スカイツリーに行きました"
+suzume-cli -f tags --tag-no-use-base-form --tag-max-tags 5 "東京スカイツリーに行きました"
+# 東京            NOUN
+# スカイツリー    NOUN
+# 行き            VERB
+```
+
+### ユーザー辞書
+
+`-d, --dictionary PATH` はソース（`.tsv`）またはバイナリ（`.dic`）の辞書を読み込み、複数回指定できます。各辞書の読み込みで出た警告は、その読み込みの直後に stderr へ出力されます（例: `warning: Skipped 6 duplicate expanded dictionary entries`）。`-V` を付けると、読み込みに成功したときに `info: loaded dictionary: PATH` も出力します。読み込めないファイルがあると、コマンドは終了コード `1` で終わります。
+
+```text
+suzume-cli: error: failed to load dictionary: /nonexistent.dic: Failed to open binary dictionary file: /nonexistent.dic
 ```
 
 ### 使用例
@@ -166,6 +234,10 @@ suzume-cli -d user.dic "ChatGPTを使う"
 # ユーザー辞書あり/なしの比較
 suzume-cli --compare -d user.dic "ChatGPTを使う"
 
+# 同梱のユーザー辞書、またはコア辞書を読み込まない
+suzume-cli --skip-bundled-user-dictionary "ChatGPTを使う"
+suzume-cli --skip-core-dictionary "ChatGPTを使う"
+
 # 名詞複合語を結合
 suzume-cli --merge-compounds "東京都新宿区"
 
@@ -173,7 +245,7 @@ suzume-cli --merge-compounds "東京都新宿区"
 suzume-cli --no-lemmatize "食べている"
 
 # ヴの正規化
-suzume-cli --normalize-vu "ヴァイオリン"
+suzume-cli --no-preserve-vu "ヴァイオリン"
 # バイオリン    NOUN    バイオリン    0    5
 ```
 
@@ -197,7 +269,7 @@ suzume-cli dict compile --filter-trivial user.tsv   # 3 文字以上の純漢字
 # バイナリを TSV に逆コンパイル（--force なしでは上書きしない）
 suzume-cli dict decompile user.dic         # → user.dump.tsv
 
-# 辞書を検証
+# 辞書を検証（"OK: N entries, no errors" と出力）
 suzume-cli dict validate user.tsv
 
 # 辞書情報を表示
@@ -213,6 +285,19 @@ suzume-cli dict search user.tsv "パターン"
 suzume-cli dict list user.tsv --pos=NOUN --pattern="東京*" --limit=20
 ```
 
+`dict new` は、`# Format: surface<TAB>pos<TAB>conj_type<TAB>base_form` を含むコメント付きのヘッダーを書き出します。自分のエントリを追加するときに置き換えてください。
+
+`dict validate` と `dict compile` は、ローダーが受け付けない形式の行に最初に当たった時点で停止し、終了コード `1` で終わります。エラーには行番号が含まれます。
+
+```text
+suzume-cli: error: parse error: Removed legacy TSV layout at line 1: column 4 is a numeric cost; rows are surface, POS[, conj_type][, base_form]
+suzume-cli: error: parse error: Removed cost column at line 1: column 3 is numeric; rows are surface, POS[, conj_type][, base_form]
+suzume-cli: error: parse error: Removed legacy CSV layout at line 1; use tab-separated rows
+suzume-cli: error: parse error: Invalid quoting at line 1: unterminated quoted field
+```
+
+`dict compile` は同じ文面を `compile error: Failed to parse <file>: ` の後ろに出力します。
+
 `dict lookup` は、組み込み L1 のエントリ、`SUZUME_DATA_DIR`（未設定時は `data`）配下の `core/` と `user/` にあるすべての `*.tsv`、および単語の後に指定した追加の TSV／`.dic` パスを検索します。
 
 ### インタラクティブモード
@@ -223,7 +308,7 @@ suzume-cli dict list user.tsv --pos=NOUN --pattern="東京*" --limit=20
 suzume-cli dict -i user.tsv
 ```
 
-`suzume-cli dict interactive user.tsv` と `suzume-cli dict edit user.tsv` は同じ意味の長い形式の別名です。
+`suzume-cli dict --interactive user.tsv`、`suzume-cli dict interactive user.tsv`、`suzume-cli dict edit user.tsv` は同じ意味の長い形式の別名です。
 
 インタラクティブコマンドは次のとおりです。
 
@@ -258,7 +343,7 @@ suzume-cli dict -i user.tsv
 読み直し	NOUN	読み直す
 ```
 
-行形式は `surface<TAB>POS[<TAB>conj_type][<TAB>lemma]` です。活用型は省略可能で、活用形を展開させる場合に指定します。第3列が既知の活用型でなければ原形として扱われます。完全な形式は [ユーザー辞書](/ja/docs/user-dictionary) を参照してください。
+行形式は `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]` です。活用型は省略可能で、活用形を展開させる場合に指定します。第3列が既知の活用型でなければ原形として扱われます。数値のコスト列やカンマ区切りの行は、[サブコマンド](#サブコマンド) に示したエラーで拒否されます。完全な形式は [ユーザー辞書](/ja/docs/user-dictionary) を参照してください。
 
 **品詞（POS）:** 実行時のラベル `NOUN`、`VERB`、`ADJ`、`ADV`、`PARTICLE`、`AUX`、`CONJ`、`DET`、`PRON`、`PREFIX`、`SUFFIX`、`INTJ`、`SYMBOL`、`OTHER`、長い別名の `ADJECTIVE`、`ADVERB`、`AUXILIARY`、`CONJUNCTION`、`DETERMINER`、`ADNOMINAL`、`PRONOUN`、`INTERJECTION`、`SYM`、固有名詞用の `PROPN` と `PROPER_NOUN`、`OTHER` として格納される `PHRASE`、および `名詞` や `動詞` などの日本語名を受け付けます。大文字と小文字は区別されます。一覧表は [品詞の値](/ja/docs/user-dictionary#品詞の値) を参照してください。
 
@@ -270,17 +355,17 @@ suzume-cli dict -i user.tsv
 
 ## test
 
-検証テストとベンチマークを実行します。解析、正規化、辞書、`--tag-*` の各オプションは `analyze` と共通です。
+検証テストとベンチマークを実行します。解析、正規化、辞書、`--tag-*` の各オプションは `analyze` と共通です。`test` はタグ集合を比較するため、`-f tags` なしでタグオプションを受け付けます。
 
 ```bash
 # 単一入力のテスト
 suzume-cli test "テスト文" --expect "テスト"
 
-# ファイルからテストを実行（-f と --file は同じ意味）
-suzume-cli test -f tests.tsv
+# ファイルからテストを実行
+suzume-cli test --file tests.tsv
 
 # ユーザー辞書を指定してテスト
-suzume-cli test -f tests.tsv -d user.dic
+suzume-cli test --file tests.tsv -d user.dic
 
 # 再現可能なベンチマーク（1回ウォームアップ後、5サンプルの中央値）
 suzume-cli test benchmark --iterations=1000 --samples=5 --warmup=1
@@ -288,7 +373,13 @@ suzume-cli test benchmark --iterations=1000 --samples=5 --warmup=1
 
 `--expect` の単一テストは、カンマ区切りの期待タグを生成されたタグ集合と比較します。成功すると何も出力せず、終了コード `0` で終わります。失敗すると `FAIL:` に続けて期待・実際・不足・余分のタグを出力し、終了コード `1` で終わります。ファイルモードは全行を実行して `Results:` の集計行を出力し、1 件でも失敗すれば終了コード `1` になります。
 
-ベンチマークは初期化・初回解析・定常解析の中央値、定常スループット、テキストごとのレイテンシ、ピーク RSS を報告します。組み込みコーパスを置き換えるには `-f corpus.txt` を指定します。
+ベンチマークは初期化・初回解析・定常解析の中央値、定常スループット、テキストごとのレイテンシ、ピーク RSS を報告します。組み込みコーパスを置き換えるには `--file corpus.txt` を指定します。
+
+```bash
+suzume-cli test benchmark --file corpus.txt
+```
+
+ここで `-f` は出力形式であり、ファイルを指定するオプションではありません。ファイルを指定できるのは `test --file` と `test benchmark --file` です。
 
 ### テストファイル形式
 

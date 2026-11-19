@@ -81,14 +81,14 @@ The first command builds the native library and runs `go test ./... -count=1`; t
 suzume-cli test "東京スカイツリー" --expect "東京,スカイツリー"
 
 # Run tests from file
-suzume-cli test -f tests.tsv
+suzume-cli test --file tests.tsv
 
 # With user dictionary
-suzume-cli test -f tests.tsv -d user.dic
+suzume-cli test --file tests.tsv -d user.dic
 
 ```
 
-The `test` command compares sets of generated tags, not the ordered token sequence from `analyze`. Default tag generation uses lemmas, excludes particles, auxiliaries, formal nouns, and low-information words, and ignores tag order and duplicates. The default minimum tag length is two characters; use `analyze` when you need token boundaries and POS output.
+The `test` command compares sets of generated tags, not the ordered token sequence from `analyze`. Default tag generation uses base forms, excludes particles, auxiliaries, formal nouns, and low-information words, and ignores tag order and duplicates. The default minimum tag length is two characters; use `analyze` when you need token boundaries and POS output.
 
 ## Adding Tests
 
@@ -194,7 +194,7 @@ For batch testing via the CLI:
 Run with:
 
 ```bash
-suzume-cli test -f tests.tsv
+suzume-cli test --file tests.tsv
 ```
 
 Output shows per-test results and a summary with pass/fail counts.
@@ -211,7 +211,7 @@ suzume-cli test benchmark
 suzume-cli test benchmark --iterations=5 --samples=3 --warmup=2
 
 # With custom corpus
-suzume-cli test benchmark -f corpus.txt
+suzume-cli test benchmark --file corpus.txt
 ```
 
 Metrics reported include initialization time, first-analysis latency, median steady-state latency, byte throughput, per-text latency, and peak RSS. Multiple samples make the steady-state median less sensitive to one-off noise.

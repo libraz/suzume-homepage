@@ -13,10 +13,13 @@ This page covers how to *use* the command. To build the binary from source, see 
 
 ## CLI Overview
 
-`suzume-cli` has three subcommands — `analyze`, `dict`, and `test` — plus the `version` and `help` utility commands.
+`suzume-cli` has three subcommands — `analyze`, `dict`, and `test` — plus the `version` and `help` utility commands. `suzume-cli --version` prints a single line, `suzume-cli <version>`. `suzume-cli --help` prints:
 
-```
-suzume-cli [command] [options] [arguments]
+```text
+suzume-cli - Japanese tokenizer
+
+Usage:
+  suzume-cli [command] [options] [arguments]
 
 Commands:
   analyze     Tokenize text (default)
@@ -24,6 +27,52 @@ Commands:
   test        Verification and testing
   version     Show version information
   help        Show this help
+
+Global Options:
+  -d, --dictionary PATH             Load user dictionary (can specify multiple)
+  -m, --mode MODE                   Analysis mode: normal, search, split
+  -f, --format FMT                  Output format: tsv (default), json, chasen, tags
+  -V, --verbose                     Verbose output
+  -VV, --very-verbose               Very verbose output (includes lattice dump)
+  --debug                           Write lattice diagnostics to stderr; preserves the selected output format
+  --skip-core-dictionary            Skip the auto-loaded core.dic
+  --skip-bundled-user-dictionary    Skip only the bundled user.dic; -d dictionaries still load
+  --skip-env-config                 Ignore scorer configuration environment variables
+  --compare                         Write user-dictionary comparison diagnostics to stderr; preserves output format
+  --no-preserve-vu                  Normalize ヴ to ビ etc. (default: preserve)
+  --no-preserve-case                Convert ASCII to lowercase (default: preserve)
+  --preserve-symbols                Keep punctuation-like SYMBOL tokens (emoji and content symbols stay OTHER either way)
+  --no-lemmatize                    Keep dictionary base forms without post-analysis correction
+  --merge-compounds                 Merge consecutive noun compounds
+  --tag-no-exclude-particles        Keep particles in tag output
+  --tag-no-exclude-auxiliaries      Keep auxiliaries in tag output
+  --tag-no-exclude-formal-nouns     Keep formal nouns in tag output
+  --tag-no-exclude-low-info         Keep low-information words in tag output
+  --tag-exclude-basic               Exclude hiragana-only basic words
+  --tag-no-remove-duplicates        Keep duplicate tags
+  --tag-no-use-base-form            Use the surface instead of the base form for tags
+  --tag-pos-filter NAME             Keep only NOUN, VERB, ADJ, ADV, PARTICLE, or AUX (repeatable)
+  --tag-min-length N                Minimum tag length (default: 2)
+  --tag-max-tags N                  Maximum tags (default: 0, unlimited)
+  -h, --help                        Show help
+  -v, --version                     Show version
+
+Long options that take a value also accept --option=value.
+
+Environment:
+  SUZUME_DEBUG           Debug level: 1=basic, 2=detailed, 3=trace
+  SUZUME_SCORER_CONFIG   Path to a scorer-options JSON file
+  SUZUME_SCORER_{SECTION}_{KEY}
+                         Override one scorer option; sections are JOIN, SPLIT,
+                         UNARY, BIGRAM, VERB, and INFL
+
+Examples:
+  suzume-cli "text"                  Analyze text
+  suzume-cli analyze -f json "text"  Analyze with JSON output
+  suzume-cli dict compile user.tsv   Compile dictionary
+  suzume-cli dict -i user.tsv        Interactive dictionary editor
+
+Use 'suzume-cli [command] --help' for command-specific help.
 ```
 
 ## analyze
@@ -41,22 +90,21 @@ suzume-cli analyze "東京スカイツリーに行きました"
 echo "東京スカイツリーに行きました" | suzume-cli
 ```
 
-When positional arguments are supplied, the CLI joins them with single spaces. With no arguments, non-interactive standard input is read as one document. Before analysis it removes one leading UTF-8 BOM and one trailing LF (or the CRLF pair), while preserving interior line breaks.
+When positional arguments are supplied, the CLI joins them with single spaces. With no arguments, non-interactive standard input is read as one document. Before analysis it removes one leading UTF-8 BOM and one trailing LF (or the CRLF pair), while preserving interior line breaks. With no operand and an interactive terminal on standard input, the command prints `suzume-cli: error: no input text provided` and exits `2`. An explicit empty string (`""`) and empty or newline-only standard input are valid: nothing is printed and the exit status is `0`.
 
 ### Output Formats
 
-The `-f, --format` flag selects the output shape:
+The `-f, --format` flag selects the output shape. The default is `tsv`. TAB formats escape backslash, TAB, CR, and LF in fields as `\\`, `\t`, `\r`, and `\n`.
 
 | Format | Description |
 |--------|-------------|
-| `morpheme` | Default. `surface` TAB `POS` TAB `lemma` TAB `start` TAB `end` |
 | `tags` | Content-word `tag` TAB `POS` pairs (see [Tag Extraction](#tag-extraction)) |
 | `json` | Structured JSON with analysis and debugging fields |
-| `tsv` | `surface` TAB `POS` TAB `lemma` TAB `start` TAB `end` |
-| `chasen` | ChaSen-like format (Japanese POS names + conjugation info) |
+| `tsv` | Default. `surface` TAB `POS` TAB `base_form` TAB `start` TAB `end` |
+| `chasen` | ChaSen-like format (Japanese POS names + conjugation info; the conjugation columns are filled only for tokens that have them and are `*` otherwise) |
 
 ```bash
-# Default: surface TAB pos TAB lemma TAB start TAB end
+# Default (tsv): surface TAB pos TAB base_form TAB start TAB end
 # (columns are tab-separated; padded with spaces here for readability)
 suzume-cli "食べている"
 # 食べ    VERB        食べる    0    2
@@ -72,14 +120,14 @@ suzume-cli -f tags "東京スカイツリーに行きました"
 # スカイツリー    NOUN
 # 行く            VERB
 
-# TSV with all fields (surface, pos, lemma, start, end)
+# TSV, spelled out (surface, pos, base_form, start, end)
 suzume-cli -f tsv "食べている"
 
 # ChaSen-like format (Japanese POS, conjugation info)
 suzume-cli -f chasen "食べている"
 ```
 
-JSON output is an object with the top-level fields `input`, `normalized_text`, and `morphemes`. Each morpheme contains `surface`, `pos`, `lemma`, `start`, `end`, `extended_pos`, `is_user_dict`, `is_formal_noun`, `is_low_info`, `is_unknown`, `is_from_dictionary`, and `score`. `start` and `end` are Unicode code-point offsets into `normalized_text`.
+JSON output is an object with the top-level fields `input`, `normalized_text`, and `morphemes`. Each morpheme contains `surface`, `pos`, `base_form`, `pos_ja`, `conj_type`, `conj_form`, `extended_pos`, `start`, `end`, `is_user_dict`, `is_formal_noun`, `is_low_info`, `is_unknown`, `is_from_dictionary`, and `score`, in that order; `conj_type` and `conj_form` are `null` when absent. `start` and `end` are Unicode code-point offsets into `normalized_text`.
 
 ### Analysis Modes
 
@@ -101,23 +149,23 @@ suzume-cli -m split "API開発と高層ビル群"
 
 | Option | Description |
 |--------|-------------|
-| `-f, --format FMT` | Output format: `morpheme`, `tags`, `json`, `tsv`, `chasen` |
+| `-f, --format FMT` | Output format: `tsv` (default), `json`, `chasen`, `tags` |
 | `-m, --mode MODE` | Analysis mode: `normal`, `search`, `split` |
-| `-d, --dict PATH` | Load user dictionary (can specify multiple) |
-| `--no-lemmatize` | Disable post-analysis lemma correction; source dictionary lemmas and conjugation/POS annotations remain |
+| `-d, --dictionary PATH` | Load user dictionary (can specify multiple) |
+| `--no-lemmatize` | Disable post-analysis base-form correction; source dictionary base forms and conjugation/POS annotations remain |
 | `--merge-compounds` | Merge consecutive noun compounds (off by default) |
-| `--normalize-vu` | Normalize ヴ to ビ and similar (default: preserve) |
-| `--lowercase` | Convert ASCII to lowercase (default: preserve) |
+| `--no-preserve-vu` | Normalize ヴ to ビ and similar (default: preserve) |
+| `--no-preserve-case` | Convert ASCII to lowercase (default: preserve) |
 | `--preserve-symbols` | Keep punctuation-like `SYMBOL` tokens (default: remove); content symbols and emoji remain `OTHER` either way |
-| `--no-user-dict` | Disable user dictionary |
-| `--no-core-dict` | Disable core dictionary |
+| `--skip-bundled-user-dictionary` | Skip the bundled `user.dic`; dictionaries passed with `-d` still load |
+| `--skip-core-dictionary` | Skip the auto-loaded `core.dic` |
 | `--skip-env-config` | Ignore scorer configuration environment variables |
 | `--compare` | Compare with/without user dictionary (diagnostics go to stderr; output format is unchanged) |
 | `--debug` | Show lattice candidates and scores (written to stderr; output format is unchanged) |
 | `-V, --verbose` | Verbose output |
 | `-VV, --very-verbose` | Very verbose (includes lattice dump) |
 
-The global `-v, --version` and `-h, --help` flags are also available. Long options that take a value also accept the `--option=value` form, for example `--mode=search` or `--tag-min-length=1`.
+The global `-v, --version` and `-h, --help` flags are also available. An unsupported `--format` or `--mode` value is a usage error (exit `2`), for example `suzume-cli: error: invalid mode: fast (expected one of: normal, search, split)`. Long options that take a value also accept the `--option=value` form, for example `--mode=search` or `--tag-min-length=1`.
 
 ### Environment Variables
 
@@ -134,27 +182,47 @@ Unknown sections or keys in the JSON file are rejected rather than ignored.
 
 ### Tag Extraction
 
-With `-f tags`, Suzume extracts content-word tags and drops low-information tokens by default. The following flags tune what the tag set keeps:
+With `-f tags`, Suzume extracts content-word tags and drops low-information tokens by default. The following flags tune what the tag set keeps. Every `--tag-*` flag is valid only together with `-f tags`; with any other format, `analyze` prints `suzume-cli: error: --tag-* options require -f tags` and exits `2`.
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--include-particles` | off | Keep particles in the tag set |
-| `--include-auxiliaries` | off | Keep auxiliary verbs in the tag set |
-| `--include-formal-nouns` | off | Keep formal nouns (こと, もの, etc.) |
-| `--include-low-info` | off | Keep low-information tokens |
-| `--tag-keep-duplicates` | off | Keep duplicate tags instead of deduplicating |
-| `--tag-use-surface` | off | Use surface forms instead of lemmas |
-| `--tag-pos POS` | all | Keep one POS (`noun`, `verb`, `adjective`, `adverb`, `particle`, or `auxiliary`); repeat to keep more. Particle/auxiliary filters also require the matching `--include-*` flag |
-| `--tag-exclude-basic` | off | Exclude tags whose lemma contains only hiragana |
-| `--tag-min-length LENGTH` | `2` | Minimum tag length in characters |
-| `--tag-max-tags MAX` | `0` | Maximum number of tags (`0` = unlimited) |
+| `--tag-no-exclude-particles` | off | Keep particles in the tag set |
+| `--tag-no-exclude-auxiliaries` | off | Keep auxiliary verbs in the tag set |
+| `--tag-no-exclude-formal-nouns` | off | Keep formal nouns (こと, もの, etc.) |
+| `--tag-no-exclude-low-info` | off | Keep low-information tokens |
+| `--tag-no-remove-duplicates` | off | Keep duplicate tags instead of deduplicating |
+| `--tag-no-use-base-form` | off | Use surface forms instead of base forms |
+| `--tag-pos-filter NAME` | all | Keep one POS (`NOUN`, `VERB`, `ADJ`, `ADV`, `PARTICLE`, or `AUX`); repeat to keep more. Naming `PARTICLE` or `AUX` keeps those tokens without a further flag |
+| `--tag-exclude-basic` | off | Exclude tags whose base form contains only hiragana |
+| `--tag-min-length N` | `2` | Minimum tag length in characters |
+| `--tag-max-tags N` | `0` | Maximum number of tags (`0` = unlimited) |
+
+An unknown name gives `suzume-cli: error: invalid --tag-pos-filter value: noun (expected one of: NOUN, VERB, ADJ, ADV, PARTICLE, AUX)` and exit `2`.
 
 ```bash
 # Keep particles and auxiliaries, allow single-character tags
-suzume-cli -f tags --include-particles --include-auxiliaries --tag-min-length 1 "本を読む"
+suzume-cli -f tags --tag-no-exclude-particles --tag-no-exclude-auxiliaries --tag-min-length 1 "本を読む"
+# 本    NOUN
+# を    PARTICLE
+# 読む  VERB
+
+# Keep only particles and auxiliaries
+suzume-cli -f tags --tag-pos-filter PARTICLE --tag-pos-filter AUX --tag-min-length 1 "本を読む"
+# を    PARTICLE
 
 # Keep the first 5 tags and use surface forms
-suzume-cli -f tags --tag-use-surface --tag-max-tags 5 "東京スカイツリーに行きました"
+suzume-cli -f tags --tag-no-use-base-form --tag-max-tags 5 "東京スカイツリーに行きました"
+# 東京            NOUN
+# スカイツリー    NOUN
+# 行き            VERB
+```
+
+### User dictionaries
+
+`-d, --dictionary PATH` loads a source (`.tsv`) or binary (`.dic`) dictionary and may be repeated. Warnings from each load are printed to stderr right after that load, for example `warning: Skipped 6 duplicate expanded dictionary entries`. With `-V`, a successful load also prints `info: loaded dictionary: PATH`. A file that cannot be loaded stops the command with exit status `1`:
+
+```text
+suzume-cli: error: failed to load dictionary: /nonexistent.dic: Failed to open binary dictionary file: /nonexistent.dic
 ```
 
 ### Examples
@@ -166,14 +234,18 @@ suzume-cli -d user.dic "ChatGPTを使う"
 # Compare with/without user dictionary
 suzume-cli --compare -d user.dic "ChatGPTを使う"
 
+# Skip the bundled user dictionary or the core dictionary
+suzume-cli --skip-bundled-user-dictionary "ChatGPTを使う"
+suzume-cli --skip-core-dictionary "ChatGPTを使う"
+
 # Merge noun compounds
 suzume-cli --merge-compounds "東京都新宿区"
 
-# Analyze without lemmatization
+# Analyze without base-form correction
 suzume-cli --no-lemmatize "食べている"
 
 # Normalize ヴ
-suzume-cli --normalize-vu "ヴァイオリン"
+suzume-cli --no-preserve-vu "ヴァイオリン"
 # バイオリン    NOUN    バイオリン    0    5
 ```
 
@@ -197,7 +269,7 @@ suzume-cli dict compile --filter-trivial user.tsv   # omit 3+ character pure-kan
 # Decompile binary to TSV (refuses to overwrite without --force)
 suzume-cli dict decompile user.dic         # → user.dump.tsv
 
-# Validate dictionary
+# Validate dictionary (prints "OK: N entries, no errors")
 suzume-cli dict validate user.tsv
 
 # Show dictionary info
@@ -213,6 +285,19 @@ suzume-cli dict search user.tsv "パターン"
 suzume-cli dict list user.tsv --pos=NOUN --pattern="東京*" --limit=20
 ```
 
+`dict new` writes a commented header, including `# Format: surface<TAB>pos<TAB>conj_type<TAB>base_form`, that you can replace with your own entries.
+
+`dict validate` and `dict compile` stop at the first row that uses a layout the loader does not accept, and exit `1`. The error names the line:
+
+```text
+suzume-cli: error: parse error: Removed legacy TSV layout at line 1: column 4 is a numeric cost; rows are surface, POS[, conj_type][, base_form]
+suzume-cli: error: parse error: Removed cost column at line 1: column 3 is numeric; rows are surface, POS[, conj_type][, base_form]
+suzume-cli: error: parse error: Removed legacy CSV layout at line 1; use tab-separated rows
+suzume-cli: error: parse error: Invalid quoting at line 1: unterminated quoted field
+```
+
+`dict compile` prints the same text after `compile error: Failed to parse <file>: `.
+
 `dict lookup` searches the built-in L1 entries, every `*.tsv` under `core/` and `user/` beneath `SUZUME_DATA_DIR` (or the default `data` root), and any additional TSV or `.dic` paths supplied after the word.
 
 ### Interactive Mode
@@ -223,7 +308,7 @@ Launch an interactive REPL for dictionary editing:
 suzume-cli dict -i user.tsv
 ```
 
-`suzume-cli dict interactive user.tsv` and `suzume-cli dict edit user.tsv` are equivalent long-form aliases.
+`suzume-cli dict --interactive user.tsv`, `suzume-cli dict interactive user.tsv` and `suzume-cli dict edit user.tsv` are equivalent long-form aliases.
 
 Interactive commands:
 
@@ -258,7 +343,7 @@ Dictionary source files use TSV format:
 読み直し	NOUN	読み直す
 ```
 
-Rows use `surface<TAB>POS[<TAB>conj_type][<TAB>lemma]`. The conjugation type is optional; provide it when the loader should expand inflected forms. A third field that is not a recognized conjugation type is treated as the lemma. See [User Dictionaries](/docs/user-dictionary) for the complete format.
+Rows use `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`. The conjugation type is optional; provide it when the loader should expand inflected forms. A third field that is not a recognized conjugation type is treated as the base form. Numeric cost columns and comma-delimited rows are rejected with the errors shown under [Subcommands](#subcommands). See [User Dictionaries](/docs/user-dictionary) for the complete format.
 
 **POS values:** the runtime labels `NOUN`, `VERB`, `ADJ`, `ADV`, `PARTICLE`, `AUX`, `CONJ`, `DET`, `PRON`, `PREFIX`, `SUFFIX`, `INTJ`, `SYMBOL`, `OTHER`; the long aliases `ADJECTIVE`, `ADVERB`, `AUXILIARY`, `CONJUNCTION`, `DETERMINER`, `ADNOMINAL`, `PRONOUN`, `INTERJECTION`, `SYM`; `PROPN` and `PROPER_NOUN` for proper nouns; `PHRASE`, stored as `OTHER`; and the Japanese names such as `名詞` and `動詞`. Values are case-sensitive. See [Part-of-speech Values](/docs/user-dictionary#part-of-speech-values) for the full table.
 
@@ -266,21 +351,21 @@ Rows use `surface<TAB>POS[<TAB>conj_type][<TAB>lemma]`. The conjugation type is 
 
 ### Binary Format
 
-`dict compile` writes the `.dic` binary format, currently version 4. Suzume rejects other format versions, so keep the TSV source and recompile it with the current CLI. The file has a 16-byte `SZMD` header, a front-coded surface table, a grammar palette, an adaptive entry array, and an optional deduplicated lemma table. Repeated surfaces can retain distinct grammatical entries. Binary loads are additive and keep the existing dictionaries on failure; see [Binary Dictionaries](/docs/user-dictionary#binary-dictionaries) for loading from code.
+`dict compile` writes the `.dic` binary format, currently version 4. Suzume rejects other format versions, so keep the TSV source and recompile it with the current CLI. The file has a 16-byte `SZMD` header, a front-coded surface table, a grammar palette, an adaptive entry array, and an optional deduplicated base-form table. Repeated surfaces can retain distinct grammatical entries. Binary loads are additive and keep the existing dictionaries on failure; see [Binary Dictionaries](/docs/user-dictionary#binary-dictionaries) for loading from code.
 
 ## test
 
-Run verification tests and benchmarks. Analysis, normalization, dictionary, and `--tag-*` options match `analyze`.
+Run verification tests and benchmarks. Analysis, normalization, dictionary, and `--tag-*` options match `analyze`; `test` consumes the tag options without `-f tags`, because it compares tag sets.
 
 ```bash
 # Test single input
 suzume-cli test "テスト文" --expect "テスト"
 
-# Run tests from file (-f and --file are equivalent)
-suzume-cli test -f tests.tsv
+# Run tests from file
+suzume-cli test --file tests.tsv
 
 # Run with user dictionary
-suzume-cli test -f tests.tsv -d user.dic
+suzume-cli test --file tests.tsv -d user.dic
 
 # Reproducible benchmark (median of five samples after one warmup pass)
 suzume-cli test benchmark --iterations=1000 --samples=5 --warmup=1
@@ -288,7 +373,13 @@ suzume-cli test benchmark --iterations=1000 --samples=5 --warmup=1
 
 A single `--expect` test compares the comma-separated expected tags with the generated tag set. On success it prints nothing and exits `0`. On failure it prints `FAIL:` followed by the expected, actual, missing, and extra tags, and exits `1`. File mode runs every line and ends with a `Results:` summary line, exiting `1` if any test failed.
 
-The benchmark reports median initialization, first-analysis, and steady-state timing, steady throughput and per-text latency, and peak RSS. Use `-f corpus.txt` to replace the built-in corpus.
+The benchmark reports median initialization, first-analysis, and steady-state timing, steady throughput and per-text latency, and peak RSS. Use `--file corpus.txt` to replace the built-in corpus:
+
+```bash
+suzume-cli test benchmark --file corpus.txt
+```
+
+Here `-f` is the output format, not a file option; `test --file` and `test benchmark --file` are the only file flags.
 
 ### Test File Format
 
