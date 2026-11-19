@@ -38,8 +38,8 @@ static async create(options?: SuzumeOptions & RuntimeOptions): Promise<Suzume>
 | `mergeCompounds` | `boolean` | `false` | Merge consecutive noun compounds where possible |
 | `skipBundledUserDictionary` | `boolean` | `false` | Skip automatic loading of the bundled user dictionary |
 | `skipCoreDictionary` | `boolean` | `false` | Skip automatic loading of the bundled L2 core dictionary |
-| `skipEnvConfig` | `boolean` | `false` | Ignore native scorer configuration environment variables; has no effect in the WASM build |
 | `reportScorerConfig` | `boolean` | `false` | Add scorer configuration diagnostics to `dictionaryWarnings` |
+| `skipEnvConfig` | `boolean` | `false` | Ignore native scorer configuration environment variables; has no effect in the WASM build |
 | `scorerOptions` | `string \| Record<string, unknown> \| null` | `undefined` | Final-priority scorer overrides, supplied as JSON text or an object serialized to JSON; `null` means none |
 
 Boolean options are validated, not coerced: `preserveVu: 'false'` throws `invalid preserve_vu: "false" (expected a boolean)`. A `null` or unrecognized `mode` is invalid as well. Unknown option keys are ignored at runtime, while TypeScript rejects them at compile time. Every invalid option rejects `Suzume.create()` with a `SuzumeError` (see [Error Handling](#error-handling)).
@@ -83,7 +83,7 @@ The `mode` option controls how text is segmented:
 
 In `normal` mode, `mergeCompounds` controls noun-compound merging. `search` enables merging, while `split` disables it.
 
-`scorerOptions` is validated during construction. Malformed JSON text rejects `Suzume.create()` with a `SuzumeError` (`Parse`, operation `create`), and an object that cannot be serialized fails with `invalid scorer_options: not serializable as JSON`. `reportScorerConfig: true` records the active configuration in `dictionaryWarnings`. The WASM build does not read the native scorer environment layer, so `skipEnvConfig` has no effect in this binding. The WASM binding has no `dataDirectory` option; the bundled dictionaries are always the ones inside the WASM module.
+`scorerOptions` is validated during construction. Malformed JSON text rejects `Suzume.create()` with a `SuzumeError` (`Parse`, operation `create`), and an object that cannot be serialized, including one holding `NaN`, `Infinity`, `-Infinity` or `undefined` at any depth, fails with `invalid scorer_options: not serializable as JSON`. `reportScorerConfig: true` records the active configuration in `dictionaryWarnings`. The WASM build does not read the native scorer environment layer, so `skipEnvConfig` has no effect in this binding. The WASM binding has no `dataDirectory` option; the bundled dictionaries are always the ones inside the WASM module.
 
 #### Shared WASM runtime
 
@@ -301,16 +301,16 @@ The tag generator applies these filters in order:
 Adds source [user dictionary](/docs/glossary#user-dictionary) entries to the analyzer. Loads are cumulative until `clearUserDictionaries()` is called, and a failed load leaves earlier dictionaries installed.
 
 ```typescript
-loadUserDictionary(data: string): number
+loadUserDictionary(data: string | Uint8Array): number
 ```
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `data` | `string` | Dictionary entries in the TSV format |
+| `data` | `string \| Uint8Array` | Dictionary entries in the TSV format, as text or as its UTF-8 bytes |
 
 **Returns:** `number` — the count of expanded entries installed, always at least 1. One source row can install multiple entries when Suzume expands conjugated forms, so the count can exceed the number of rows.
 
-**Throws:** `SuzumeError` with the native code and text, operation `load_user_dictionary`, when the source cannot be loaded, including empty or entry-less text. Nonfatal skipped-row and expansion diagnostics are appended to `dictionaryWarnings`.
+**Throws:** `SuzumeError` with the native code and text, operation `load_user_dictionary`, when the source cannot be loaded, including empty or entry-less text. Bytes that are not valid UTF-8 fail with `Parse` and `Dictionary entry is not valid UTF-8 at line N`. Any other argument type throws `InvalidInput`, for example `invalid dictionary: 123 (expected a string or binary data)`. Nonfatal skipped-row and expansion diagnostics are appended to `dictionaryWarnings`.
 
 **Format:** `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`. The conjugation type is optional; specify it when inflected forms should be expanded. A third field that is not a recognized conjugation type is treated as the base form. A numeric third field is an error; to use a numeric base form, write it in column 4 and leave column 3 empty. Comma-delimited rows and rows in the old four-column layout fail with a `Parse` error. See [User Dictionaries](/docs/user-dictionary) for the complete format.
 
@@ -328,6 +328,9 @@ DeepL	NOUN
 
 // Conjugating entry: the count includes the expanded forms
 suzume.loadUserDictionary('検査する\tVERB\tSURU\n') // 7
+
+// UTF-8 bytes, for example read from a file
+suzume.loadUserDictionary(new TextEncoder().encode('ChatGPT\tNOUN\n')) // 1
 ```
 
 ---
@@ -704,12 +707,14 @@ try {
 
 | Situation | Result |
 |-----------|--------|
-| Invalid option or argument: unknown `mode` or POS name, a size outside its range, a non-boolean flag, bad `scorerOptions`, a non-string text, or text with an unpaired UTF-16 surrogate (dictionary text and the keys and string values of `scorerOptions` included) | Throws `SuzumeError` with `InvalidInput`; the message names the option and the accepted values, for example `invalid text: 123 (expected a string)` |
+| Invalid option or argument: unknown `mode` or POS name, a size outside its range, a non-boolean flag, bad `scorerOptions`, a non-string text, a dictionary that is neither a string nor a `Uint8Array`, or text with an unpaired UTF-16 surrogate (dictionary text and the keys and string values of `scorerOptions` included) | Throws `SuzumeError` with `InvalidInput`; the message names the option and the accepted values, for example `invalid text: 123 (expected a string)` |
 | Native failure in `Suzume.create()`, `analyze()`, `analyzeWithNormalizedText()`, `generateTags()`, the dictionary methods, mode changes, or `clearUserDictionaries()` | Throws `SuzumeError` with the native code and text |
 | WASM module fails to load | `Suzume.create()` or `version()` rejects with `SuzumeError` (`Internal`, operation `create` or `version`); the loader error is the `cause` |
 | Method that needs a live handle, called after `destroy()` | Throws `SuzumeError` with `InvalidInput` and the message `Suzume instance has been released` |
 
 `instanceof SuzumeError` also catches option errors, so check `code` to tell a caller mistake from a native failure.
+
+When a call has more than one problem, the error reported is the first in this order: a released instance, then the text, then the options in the row order of the `SuzumeOptions` and `TagOptions` tables.
 
 ::: danger WebAssembly out-of-memory behavior
 An allocation failure aborts the WASM runtime instead of returning a normal `OutOfMemory` result. It does not follow the catchable `SuzumeError` path, and the affected runtime cannot be reused. Because instances share a runtime by default, an abort also invalidates the other handles on that runtime. Process long documents in chunks, and use `freshWasmModule: true` when failure isolation is required.

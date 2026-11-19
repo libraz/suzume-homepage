@@ -38,8 +38,8 @@ static async create(options?: SuzumeOptions & RuntimeOptions): Promise<Suzume>
 | `mergeCompounds` | `boolean` | `false` | 連続する名詞複合を可能な範囲で結合 |
 | `skipBundledUserDictionary` | `boolean` | `false` | 同梱ユーザー辞書の自動読み込みを省略 |
 | `skipCoreDictionary` | `boolean` | `false` | 同梱 L2 コア辞書の自動読み込みを省略 |
-| `skipEnvConfig` | `boolean` | `false` | ネイティブのスコアラー設定用環境変数を無視。WASM ビルドでは効果なし |
 | `reportScorerConfig` | `boolean` | `false` | スコアラー設定の診断情報を `dictionaryWarnings` に追加 |
+| `skipEnvConfig` | `boolean` | `false` | ネイティブのスコアラー設定用環境変数を無視。WASM ビルドでは効果なし |
 | `scorerOptions` | `string \| Record<string, unknown> \| null` | `undefined` | 最優先で適用するスコアラー設定。JSON 文字列または JSON 化されるオブジェクト。`null` は指定なし |
 
 真偽値のオプションは型変換されず検証されます。`preserveVu: 'false'` は `invalid preserve_vu: "false" (expected a boolean)` を投げます。`mode` が `null` の場合や未知の値の場合も無効です。未知のオプションキーは実行時には無視され、TypeScript ではコンパイル時にエラーになります。無効なオプションはすべて `Suzume.create()` を `SuzumeError` で失敗させます（[エラーハンドリング](#エラーハンドリング)を参照）。
@@ -83,7 +83,7 @@ searchSuzume.destroy()
 
 `normal` モードでは `mergeCompounds` が名詞複合語の結合を制御します。`search` は結合を有効にし、`split` は無効にします。
 
-`scorerOptions` は作成時に検証されます。不正な JSON 文字列を渡すと `Suzume.create()` が `SuzumeError`（`Parse`、operation は `create`）で失敗し、JSON 化できないオブジェクトを渡すと `invalid scorer_options: not serializable as JSON` で失敗します。`reportScorerConfig: true` を指定すると、有効な設定が `dictionaryWarnings` に記録されます。WASM ビルドはネイティブのスコアラー環境変数を読み込まないため、このバインディングでは `skipEnvConfig` は効果を持ちません。また WASM バインディングに `dataDirectory` オプションはなく、同梱辞書は常に WASM モジュール内のものを使います。
+`scorerOptions` は作成時に検証されます。不正な JSON 文字列を渡すと `Suzume.create()` が `SuzumeError`（`Parse`、operation は `create`）で失敗し、JSON 化できないオブジェクト（どの深さであれ `NaN`、`Infinity`、`-Infinity`、`undefined` を含むものを含む）を渡すと `invalid scorer_options: not serializable as JSON` で失敗します。`reportScorerConfig: true` を指定すると、有効な設定が `dictionaryWarnings` に記録されます。WASM ビルドはネイティブのスコアラー環境変数を読み込まないため、このバインディングでは `skipEnvConfig` は効果を持ちません。また WASM バインディングに `dataDirectory` オプションはなく、同梱辞書は常に WASM モジュール内のものを使います。
 
 #### 共有 WASM ランタイム
 
@@ -301,16 +301,16 @@ const top3 = suzume.generateTags('東京タワーと東京スカイツリーを�
 解析器にソース形式の[ユーザー辞書](/ja/docs/glossary#user-dictionary)エントリを追加します。`clearUserDictionaries()` を呼ぶまで、読み込み内容は累積します。読み込みに失敗しても、それ以前に読み込んだ辞書は残ります。
 
 ```typescript
-loadUserDictionary(data: string): number
+loadUserDictionary(data: string | Uint8Array): number
 ```
 
 | パラメータ | 型 | 説明 |
 |-----------|------|-------------|
-| `data` | `string` | TSV 形式の辞書エントリ |
+| `data` | `string \| Uint8Array` | TSV 形式の辞書エントリ。テキストまたはその UTF-8 バイト列 |
 
 **戻り値:** `number` — 登録した展開後エントリの件数。常に 1 以上です。活用形を展開するため、1 行から複数のエントリが登録されることがあり、件数は行数を上回る場合があります。
 
-**例外:** ソースを読み込めない場合（空のテキストやエントリのないテキストを含む）は、ネイティブ側のコードとメッセージを持つ `SuzumeError`（operation は `load_user_dictionary`）を投げます。読み飛ばした行や展開処理の致命的でない診断は `dictionaryWarnings` に追加されます。
+**例外:** ソースを読み込めない場合（空のテキストやエントリのないテキストを含む）は、ネイティブ側のコードとメッセージを持つ `SuzumeError`（operation は `load_user_dictionary`）を投げます。UTF-8 として正しくないバイト列は `Parse` と `Dictionary entry is not valid UTF-8 at line N` で失敗します。それ以外の型の引数には `InvalidInput` を投げます（例: `invalid dictionary: 123 (expected a string or binary data)`）。読み飛ばした行や展開処理の致命的でない診断は `dictionaryWarnings` に追加されます。
 
 **形式:** `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`。`conj_type` は省略可能で、活用形を展開させる場合に指定します。3 列目が既知の活用型でなければ原形として扱います。3 列目が数値の場合はエラーです。数値の原形を使うには、3 列目を空にして 4 列目に書きます。カンマ区切りの行や旧 4 列形式の行は `Parse` エラーになります。完全な形式は[ユーザー辞書](/ja/docs/user-dictionary)を参照してください。
 
@@ -328,6 +328,9 @@ DeepL	NOUN
 
 // 活用するエントリ: 件数には展開後の活用形も含まれる
 suzume.loadUserDictionary('検査する\tVERB\tSURU\n') // 7
+
+// UTF-8 バイト列（ファイルから読んだものなど）
+suzume.loadUserDictionary(new TextEncoder().encode('ChatGPT\tNOUN\n')) // 1
 ```
 
 ---
@@ -704,12 +707,14 @@ try {
 
 | 状況 | 結果 |
 |------|------|
-| 無効なオプションや引数: 未知の `mode` や品詞名、範囲外のサイズ、真偽値でないフラグ、不正な `scorerOptions`、文字列でないテキスト、対になっていない UTF-16 サロゲートを含むテキスト（辞書テキストや `scorerOptions` のキー・文字列値を含む） | `InvalidInput` の `SuzumeError` を投げる。メッセージにはオプション名と受け付ける値が含まれる。例: `invalid text: 123 (expected a string)` |
+| 無効なオプションや引数: 未知の `mode` や品詞名、範囲外のサイズ、真偽値でないフラグ、不正な `scorerOptions`、文字列でないテキスト、文字列でも `Uint8Array` でもない辞書、対になっていない UTF-16 サロゲートを含むテキスト（辞書テキストや `scorerOptions` のキー・文字列値を含む） | `InvalidInput` の `SuzumeError` を投げる。メッセージにはオプション名と受け付ける値が含まれる。例: `invalid text: 123 (expected a string)` |
 | `Suzume.create()`、`analyze()`、`analyzeWithNormalizedText()`、`generateTags()`、辞書メソッド、モード変更、`clearUserDictionaries()` でネイティブ側が失敗した | ネイティブ側のコードとメッセージを持つ `SuzumeError` を投げる |
 | WASM モジュールを読み込めない | `Suzume.create()` または `version()` が `SuzumeError`（`Internal`、operation は `create` または `version`）で reject される。読み込み時のエラーは `cause` に入る |
 | `destroy()` の後に、有効なハンドルを必要とするメソッドを呼んだ | `InvalidInput` で、メッセージが `Suzume instance has been released` の `SuzumeError` を投げる |
 
 `instanceof SuzumeError` はオプションのエラーも捕捉するため、呼び出し側の誤りとネイティブ側の失敗は `code` で区別してください。
+
+1 回の呼び出しに複数の問題がある場合、報告されるのは次の順で最初のものです。解放済みのインスタンス、テキスト、そして `SuzumeOptions` と `TagOptions` の表の行の順に並んだオプションです。
 
 ::: danger WebAssembly のメモリ不足
 メモリ確保に失敗すると、通常の `OutOfMemory` を返さず WASM ランタイムが停止します。回復可能な `SuzumeError` の経路には入らず、停止したランタイムは再利用できません。既定では複数のインスタンスがランタイムを共有するため、同じランタイム上のほかのハンドルも使えなくなります。長い文書は分割して処理してください。障害をランタイム単位で分離する必要がある場合は `freshWasmModule: true` を使います。
