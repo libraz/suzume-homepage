@@ -12,7 +12,7 @@ Suzume にはネイティブの静的ライブラリ、任意でビルドする�
 | `suzume/suzume.hpp` | C++17 | ヘッダーオンリーの RAII ラッパー（`suzume::Tokenizer`） |
 | `suzume/suzume_c.h` | C | C ABI（`suzume_*` 関数） |
 
-C++ ラッパーは C ハンドルを所有し、結果を `std::string` と `std::vector` にコピーします。ネイティブ側の失敗は例外ではなく `lastError()` と `lastErrorCode()` で通知します。ただし、標準ライブラリによるメモリ確保は `std::bad_alloc` を投げる場合があります。
+C++ ラッパーは C ハンドルを所有し、結果を `std::string` と `std::vector` にコピーします。失敗は `suzume::Expected<T>` として返します。`Expected<T>` は値か `suzume::Error`（`code`、`message`、失敗した `operation`）のどちらかを持ちます。ラッパーは例外を投げず、エラーの状態で `value()` や `operator*` を呼ぶと `std::abort()` します。ただし、標準ライブラリによるメモリ確保は `std::bad_alloc` を投げる場合があります。
 
 ## 要件
 
@@ -43,34 +43,52 @@ make install                 # /usr/local へ。PREFIX=/opt/suzume で変更可
 #include "suzume/suzume.hpp"
 
 int main() {
-  suzume::Tokenizer tokenizer;
+  auto tokenizer = suzume::Tokenizer::create();
   if (!tokenizer) {
-    std::fprintf(stderr, "%s\n", suzume::Tokenizer::lastError().c_str());
+    std::fprintf(stderr, "%s\n", tokenizer.error().message.c_str());
     return 1;
   }
 
-  const auto result = tokenizer.analyzeWithNormalizedText("東京都に住んでいます");
-  if (result.morphemes.empty() &&
-      suzume::Tokenizer::lastErrorCode() != SUZUME_ERROR_SUCCESS) {
-    std::fprintf(stderr, "%s\n", suzume::Tokenizer::lastError().c_str());
+  const auto result =
+      tokenizer->analyzeWithNormalizedText("東京都に住んでいます");
+  if (!result) {
+    std::fprintf(stderr, "%s\n", result.error().message.c_str());
     return 1;
   }
 
-  for (const suzume::Morpheme& m : result.morphemes) {
+  for (const suzume::Morpheme& m : result->morphemes) {
     std::printf("%s\t%s\t%s\n",
                 m.surface.c_str(), m.pos.c_str(), m.base_form.c_str());
   }
 
-  for (const suzume::Tag& tag :
-       tokenizer.generateTags("東京スカイツリーに行きました")) {
+  const auto tags = tokenizer->generateTags("東京スカイツリーに行きました");
+  if (!tags) {
+    std::fprintf(stderr, "%s\n", tags.error().message.c_str());
+    return 1;
+  }
+  for (const suzume::Tag& tag : *tags) {
     std::printf("%s\t%s\n", tag.tag.c_str(), tag.pos.c_str());
   }
 }
 ```
 
-`valid()` はハンドルが作成されたかどうかを返し、`explicit operator bool` も同じ判定です。`analyze()` はトークンのベクターだけを返します。どちらの解析メソッドも `std::string_view` を受け取るため、部分文字列を NUL 終端の一時コピーにする必要はありません。`Tokenizer` はムーブ専用で、デストラクタから `suzume_destroy()` を呼びます。
+出力:
 
-新しいコードでは `Morpheme::base_form` を使ってください。`Morpheme::lemma` は同じ値を持つ、非推奨のソース互換エイリアスです。
+```text
+東京都	NOUN	東京都
+に	PARTICLE	に
+住ん	VERB	住む
+で	PARTICLE	で
+い	AUX	いる
+ます	AUX	ます
+東京	NOUN
+スカイツリー	NOUN
+行く	VERB
+```
+
+`Tokenizer` を作る方法は `Tokenizer::create(const Options& = {})` だけで、`Expected<Tokenizer>` を返します。ハンドルを作る前に、ライブラリの ABI リビジョンとヘッダーのリビジョンを比較し（[ABI 互換性](#abi-互換性)を参照）、一致しなければ `ErrorCode::Internal` で失敗します。`analyze()` は `Expected<std::vector<Morpheme>>`、`analyzeWithNormalizedText()` は `Expected<AnalysisResult>` を返します。どちらも `std::string_view` を受け取るため、部分文字列を NUL 終端の一時コピーにする必要はありません。`Tokenizer` はムーブ専用で、デストラクタから `suzume_destroy()` を呼びます。
+
+ムーブ元の `Tokenizer` は、`Expected` を返すすべてのメンバーから `Error{ErrorCode::InvalidInput, "Suzume instance has been released", ...}` を返します。`noexcept` のゲッターは安全に呼べます。`mode()` は `Mode::Normal`、`hasCoreDictionary()` は `false` を返し、`dictionaryWarnings()` は空のベクターを返します。
 
 ## C の使い方
 
@@ -104,9 +122,8 @@ int main(void) {
 
   for (size_t i = 0; i < result->count; ++i) {
     const suzume_morpheme_t* m = &result->morphemes[i];
-    const char* pos = suzume_pos_label(m->pos);
     fwrite(m->surface, 1, m->surface_size, stdout);
-    printf("\t%s\t", pos != NULL ? pos : "UNKNOWN");
+    printf("\t%s\t", suzume_pos_label(m->pos));
     fwrite(m->base_form, 1, m->base_form_size, stdout);
     putchar('\n');
   }
@@ -117,11 +134,24 @@ int main(void) {
 }
 ```
 
-簡易関数の `suzume_analyze()`、`suzume_generate_tags()`、`suzume_generate_tags_with_options()` は NUL 終端入力を読みます。対応する `_n` 関数は明示したバイト範囲を読みます。
+出力:
+
+```text
+東京都	NOUN	東京都
+に	PARTICLE	に
+住ん	VERB	住む
+で	PARTICLE	で
+い	AUX	いる
+ます	AUX	ます
+```
+
+簡易関数の `suzume_analyze()`、`suzume_generate_tags()`、`suzume_generate_tags_with_options()` は NUL 終端入力を読みます。対応する `_n` 関数は明示したバイト範囲を読みます。`size` が0でも `text` を NULL にしてはいけません。空入力には `""` を渡します。
 
 - `suzume_analyze_n(handle, text, size)`
 - `suzume_generate_tags_n(handle, text, size)`
 - `suzume_generate_tags_with_options_n(handle, text, size, options)`
+
+どちらの `_with_options` 関数も、`options` に NULL を渡すと `suzume_init_tag_options()` が書き込む既定値を使います。
 
 空入力は成功し、`count == 0` の結果を返します（NULL ではありません）。不正な UTF-8 は NULL を返し、最終エラーを設定します。
 
@@ -134,18 +164,18 @@ int main(void) {
 | `normalized_text` | `normalized_text`, `normalized_text_size` | 正規化済み UTF-8 とバイト長 |
 | `morphemes` | `morphemes`, `count` | トークン配列と要素数 |
 
-`start` と `end` は正規化済みテキスト上の文字オフセットです。UTF-8 のバイトオフセットではありません。
+`start` と `end` は正規化済みテキスト上のコードポイント（文字）単位のオフセットで、`end` は含みません。UTF-8 のバイトオフセットではありません。
 
 | C++ `Morpheme` | C `suzume_morpheme_t` | 説明 |
 |----------------|-------------------------|------|
 | `surface` | `surface`, `surface_size` | 表層形の UTF-8 ビューとバイト長 |
 | `base_form` | `base_form`, `base_form_size` | 原形とバイト長 |
-| `pos` / `pos_ja` | `pos` | C++ では英語／日本語ラベル、C では安定した `SUZUME_POS_*` コード |
-| `conj_type` | `conjugation_type` | C++ では日本語ラベル、C では安定した数値コード |
-| `conj_form` | `conjugation_form` | C++ では日本語ラベル、C では安定した数値コード |
+| `pos` / `pos_ja` | `pos` | C++ では英語／日本語ラベル、C では安定した `SUZUME_POS_*` コード。ラベルは `suzume_pos_label()`（英語）と `suzume_pos_label_ja()`（日本語）で取得 |
+| `conj_type` | `conjugation_type` | C++ では日本語ラベルの `std::optional<std::string>`（該当しなければ `std::nullopt`）、C では安定した数値コード |
+| `conj_form` | `conjugation_form` | C++ では日本語ラベルの `std::optional<std::string>`（該当しなければ `std::nullopt`）、C では安定した数値コード |
 | `extended_pos` | `extended_pos` | C++ では安定したラベル、C では安定した数値コード |
 | `start`, `end` | `start`, `end` | 正規化済みテキスト上の文字範囲 |
-| `score` | `score` | 解析スコア |
+| `score` | `score` | トークンのコスト。小さいほど尤もらしく、入力が異なるスコア同士は比較できません |
 | bool フィールド | `flags` | C++ では個別の bool、C ではビットフィールド |
 
 C の文字列と配列は、それを含む結果から借用したものです。`normalized_text`、`surface`、`base_form` には U+0000 が含まれ得るため、`strlen()` ではなく明示されたサイズを使ってください。
@@ -170,14 +200,20 @@ suzume::Options options;
 options.mode = suzume::Mode::Search;
 options.merge_compounds = true;
 
-suzume::Tokenizer tokenizer(options);
-tokenizer.setMode(suzume::Mode::Split);
-const suzume::Mode current = tokenizer.mode();
+auto tokenizer = suzume::Tokenizer::create(options);
+if (!tokenizer) {
+  return 1;
+}
+if (const auto changed = tokenizer->setMode(suzume::Mode::Split); !changed) {
+  std::fprintf(stderr, "%s\n", changed.error().message.c_str());
+  return 1;
+}
+const suzume::Mode current = tokenizer->mode();  // Mode::Split
 ```
 
-`setMode()` は成功すると `true` を返し、無効なハンドルや未知のモードでは `false` を返します。無効な `Tokenizer` に対する `mode()` は `Mode::Normal` を返すので、両者を区別したいときは `valid()` を確認してください。
+`setMode()` は `Expected<void>` を返し、辞書を読み直さずにモードを切り替えます。`mode()` と `hasCoreDictionary()` は `noexcept` のゲッターです。
 
-C のアクセサーは `suzume_set_mode()` と `suzume_mode()` です。無効なハンドルを渡した `suzume_mode()` は `SUZUME_MODE_INVALID` を返します。C++ ラッパーはこの値を公開しません。
+C のアクセサーは `suzume_set_mode()` と `suzume_mode()` で、モードの型は `suzume_mode_t` です。値は固定で、`SUZUME_MODE_NORMAL` は0、`SUZUME_MODE_SEARCH` は1、`SUZUME_MODE_SPLIT` は2、`SUZUME_MODE_INVALID` は255です。`suzume_mode()` が `SUZUME_MODE_INVALID` を返すのは NULL ハンドルのときだけで、C++ ラッパーはこの値を公開しません。
 
 | C++ `Options` / C フィールド | 既定値 | 意味 |
 |------------------------------|--------|------|
@@ -187,26 +223,26 @@ C のアクセサーは `suzume_set_mode()` と `suzume_mode()` です。無効�
 | `mode` | Normal | 解析モード |
 | `lemmatize` | `true` | 修正済み原形を適用 |
 | `merge_compounds` | `false` | 連続する複合名詞を結合 |
-| `skip_user_dictionary` | `false` | 同梱ユーザー辞書の自動読み込みを省略 |
+| `skip_bundled_user_dictionary` | `false` | 同梱ユーザー辞書の自動読み込みを省略 |
 | `skip_core_dictionary` | `false` | コア辞書の自動読み込みを省略 |
 | `skip_env_config` | `false` | ネイティブのスコアラー環境変数を無視 |
 | `report_scorer_config` | `false` | スコアラー設定を辞書警告へ追加 |
-| `scorer_options_json` | 空 / NULL | JSON 形式のスコアラー上書き設定 |
-| `data_directory` | 空 / NULL | 排他的に使う辞書ディレクトリ。空なら通常の探索先を使用 |
+| `scorer_options`（C は `scorer_options_json`） | 空 / NULL | JSON 形式のスコアラー上書き設定。C++ のフィールドは `std::string` で、C のフィールドが NUL 終端文字列のため、途中に NUL が含まれるとそれ以降は無視されます |
+| `data_directory` | 空 / NULL | 排他的に使う辞書ディレクトリ。空なら通常の探索先を使用。すべてのバインディングにあるわけではなく、Python パッケージは同梱のデータディレクトリに固定し、WASM パッケージにはありません |
 
 通貨・単位記号、矢印、技術記号、絵文字は、既定のオプションでも `OTHER` として残ります。`preserve_symbols` が制御するのは、`。` など句読点系の `SYMBOL` トークンです。
 
 C では構造体を初期化してからフィールドを変更します。
 
 ```c
-suzume_extended_options_t options;
-suzume_init_extended_options(&options);
+suzume_options_t options;
+suzume_init_options(&options);
 options.mode = SUZUME_MODE_SEARCH;
 options.merge_compounds = 1;
-suzume_t handle = suzume_create_with_extended_options(&options);
+suzume_t handle = suzume_create_with_options(&options);
 ```
 
-いくつかの既定値が真なので、初期化を省略しないでください。`suzume_extended_options_t` の文字列ポインターは、`suzume_create_with_extended_options()` の呼び出し中だけ借用されます。
+いくつかの既定値が真なので、初期化を省略しないでください。ゼロ初期化は有効ですが既定値ではなく、`preserve_vu`、`preserve_case`、`lemmatize` が無効になります。`suzume_options_t` の文字列ポインターは、`suzume_create_with_options()` の呼び出し中だけ借用されます。NULL を渡すと `suzume_create()` と同じく、すべて既定値になります。
 
 ## タグ生成
 
@@ -214,67 +250,90 @@ suzume_t handle = suzume_create_with_extended_options(&options);
 
 ```cpp
 suzume::TagOptions options;
-options.pos_filter =
-    SUZUME_TAG_POS_NOUN | SUZUME_TAG_POS_PARTICLE;
-options.exclude_particles = false;
+options.pos_filter = {suzume::TagPos::Noun, suzume::TagPos::Particle};
+options.min_length = 1;
 options.max_tags = 10;
 
 const auto tags =
-    tokenizer.generateTags("東京都の天気予報を確認する", options);
+    tokenizer->generateTags("東京都の天気予報を確認する", options);
+if (!tags) {
+  return 1;
+}
+for (const suzume::Tag& tag : *tags) {
+  std::printf("%s\t%s\n", tag.tag.c_str(), tag.pos.c_str());
+}
 ```
+
+出力:
+
+```text
+東京都	NOUN
+の	PARTICLE
+天気予報	NOUN
+を	PARTICLE
+確認	NOUN
+```
+
+`generateTags(text, options = {})` は `Expected<std::vector<Tag>>` を返します。既定の `min_length = 2` では1文字の助詞が落ちるため、ここでは `min_length = 1` を指定しています。
 
 | `TagOptions` / C フィールド | 既定値 | 意味 |
 |-----------------------------|--------|------|
-| `pos_filter` | `0` | `SUZUME_TAG_POS_*` ビットマスク。0 はフィルター可能な全品詞（代名詞を含む名詞、動詞、形容詞、副詞、助詞、助動詞） |
+| `pos_filter` | 空 / `0` | C++ は `std::vector<TagPos>`（`Noun`、`Verb`、`Adj`、`Adv`、`Particle`、`Aux`）で、重複は無視されます。C は `SUZUME_TAG_POS_*` の `suzume_tag_pos_t` ビットマスク。空または0はフィルター可能な全品詞（代名詞を含む名詞、動詞、形容詞、副詞、助詞、助動詞） |
 | `exclude_basic` | `false` | 原形がひらがなのみの基本語を除外 |
-| `use_lemma` | `true` | 表層形ではなく原形からタグを生成 |
+| `use_base_form` | `true` | 表層形ではなく原形からタグを生成 |
 | `min_length` | `2` | 最小文字数 |
 | `max_tags` | `0` | 最大タグ数。0 は無制限 |
-| `exclude_particles` | `true` | 助詞を除外 |
-| `exclude_auxiliaries` | `true` | 助動詞を除外 |
+| `exclude_particles` | `true` | `pos_filter` で指定しない限り助詞を除外 |
+| `exclude_auxiliaries` | `true` | `pos_filter` で指定しない限り助動詞を除外 |
 | `exclude_formal_nouns` | `true` | 形式名詞を除外 |
 | `exclude_low_info` | `true` | 情報量の低い語を除外 |
 | `remove_duplicates` | `true` | 重複タグを除去 |
 
-フィルタービットは `SUZUME_TAG_POS_NOUN`、`SUZUME_TAG_POS_VERB`、`SUZUME_TAG_POS_ADJECTIVE`、`SUZUME_TAG_POS_ADVERB`、`SUZUME_TAG_POS_PARTICLE`、`SUZUME_TAG_POS_AUXILIARY` です。名詞ビットには代名詞も含まれます。その他の品詞は常に除外され、代名詞も `exclude_low_info` で除外される場合があります。フィルタービットは `exclude_*` を上書きしません。助詞や助動詞を含める場合は `exclude_particles` または `exclude_auxiliaries` も false にしてください。
+フィルタービットは `SUZUME_TAG_POS_NOUN`、`SUZUME_TAG_POS_VERB`、`SUZUME_TAG_POS_ADJECTIVE`、`SUZUME_TAG_POS_ADVERB`、`SUZUME_TAG_POS_PARTICLE`、`SUZUME_TAG_POS_AUXILIARY` です。名詞ビットには代名詞も含まれます。その他の品詞は常に除外され、代名詞も `exclude_low_info` で除外される場合があります。C では `pos_filter` のビット n が `SUZUME_POS_*` コード n+1 を選びます。0 以外の `pos_filter` はホワイトリストとして働き、上記以外のビットは何も選ばないため、そのようなビットだけのマスクではタグが生成されません。
 
-C では `suzume_init_tag_options()` を呼んでからフィールドを変更し、`suzume_generate_tags_with_options()` または対応する `_n` 関数へ渡します。
+品詞を指定するとその品詞が許可されます。`exclude_particles` と `exclude_auxiliaries` が効くのは、0 以外の `pos_filter` が指定していない品詞だけです。オプション構造体では既定値と明示した値を区別できないため、`pos_filter = {TagPos::Particle}` なら `exclude_particles = true` を明示しても助詞が返ります。`exclude_formal_nouns`、`exclude_low_info`、`exclude_basic`、`min_length` は引き続き適用されます。
+
+C では `suzume_init_tag_options()` を呼んでからフィールドを変更し、`suzume_generate_tags_with_options()` または対応する `_n` 関数へ渡します。`options` に NULL を渡すことも可能で、同じ既定値を使います。
 
 ## ラベル、エラー、辞書
 
-C ABI は安定した数値コードを使います。次の関数は静的ラベルを返します。解放しないでください。
+C ABI は安定した数値コードを使います。次の関数は静的ラベルを返します。解放しないでください。いずれも NULL を返しません。未知または範囲外のコードに対しては、`suzume_pos_label()` が `"OTHER"`、`suzume_pos_label_ja()` が `"その他"`、`suzume_extended_pos_label()` が `"UNKNOWN"`、2つの活用ラベル関数が `""` を返します。
 
 - `suzume_pos_label()`
+- `suzume_pos_label_ja()`
 - `suzume_extended_pos_label()`
 - `suzume_conjugation_type_label()`
 - `suzume_conjugation_form_label()`
 
-失敗は NULL、0、または偽相当のコードで通知されます。直後に `suzume_last_error()` と `suzume_last_error_code()` を読んでください。メッセージはスレッドローカルの借用文字列で、後続の C API 呼び出しが消去または置換すると無効になります。読み取り専用の問い合わせ（`suzume_mode()`、`suzume_has_core_dictionary()`、辞書警告の取得関数）は、成功しても直前の診断を消しません。安定したコードには `SUZUME_ERROR_SUCCESS` のほか、不正 UTF-8、辞書、ファイル、解析、メモリ不足、不正入力、内部エラーがあります。C++ では `Tokenizer::lastError()` と `Tokenizer::lastErrorCode()` が同じ情報を返します。
+それ以外のエントリポイントは、失敗を NULL、0、または偽相当のコードで通知します。直後に `suzume_last_error()` と `suzume_last_error_code()` を読んでください。メッセージはスレッドローカルの借用文字列で、後続の C API 呼び出しが消去または置換すると無効になります。読み取り専用の問い合わせ（`suzume_mode()`、`suzume_has_core_dictionary()`、辞書警告の取得関数）は、成功しても直前の診断を消しません。安定したコードには `SUZUME_ERROR_SUCCESS`（0）のほか、不正 UTF-8、辞書、ファイル、解析、メモリ不足、不正入力、内部エラー（7）があります。255 はバインディング用に予約されており、ライブラリが返すことはありません。
+
+C++ では同じ値を `suzume::ErrorCode`（`Success`、`InvalidUtf8`、`DictionaryLoadFailed`、`FileNotFound`、`Parse`、`OutOfMemory`、`InvalidInput`、`Internal`）と `Unknown = 255` で表し、`errorCodeFromNative(int)` は 0 から 7 の範囲外の値を `Unknown` に対応づけます。`Error::message` はネイティブのテキストそのままで、ライブラリがテキストを返さなかった場合は `<operation> failed` になります。`Error::operation` は `create`、`analyze`、`generate_tags`、`load_user_dictionary`、`load_binary_dictionary`、`clear_user_dictionaries`、`mode` のいずれかです。
 
 ユーザー辞書 API は追加式です。
 
 | C++ | C | 用途 |
 |-----|---|------|
-| `loadUserDictionary()` | `suzume_load_user_dict()` | UTF-8 TSV または旧3列 CSV のバイト列を読み込み |
-| `loadUserDictionaryCount()` | `suzume_load_user_dict_count()` | ソース辞書を読み込み、登録件数を返す |
-| `loadBinaryDictionary(const std::uint8_t*, std::size_t)` | `suzume_load_binary_dict()` | コンパイル済み `.dic` をメモリから読み込み。`bool` を返す |
-| `clearUserDictionaries()` | `suzume_clear_user_dictionaries()` | 呼び出し側が追加した辞書を削除。同梱ユーザー辞書は保持 |
+| `Expected<std::size_t> loadUserDictionary(std::string_view)` | `size_t suzume_load_user_dictionary(handle, data, size)` | UTF-8 TSV ソースを読み込み、登録件数を返す |
+| `Expected<std::size_t> loadBinaryDictionary(std::string_view bytes)` | `size_t suzume_load_binary_dictionary(handle, data, size)` | コンパイル済み `.dic` をメモリから読み込み、登録件数を返す |
+| `Expected<void> clearUserDictionaries()` | `int suzume_clear_user_dictionaries(handle)` | 呼び出し側が追加した辞書を削除。同梱ユーザー辞書は保持 |
 | `hasCoreDictionary()` | `suzume_has_core_dictionary()` | L2 コア辞書が読み込まれているか確認 |
-| `dictionaryWarnings()` | `suzume_dictionary_warning_count()`, `suzume_dictionary_warning()` | 読み込み、解析、スコアラーの診断を取得 |
+| `dictionaryWarnings()` | `suzume_dictionary_warning_count()`, `suzume_dictionary_warning()` | 読み込み、解析、スコアラーの診断を取得。`dictionaryWarnings()` はコピーした `std::vector<std::string>` を返す |
 
-現在の TSV 行は `surface<TAB>POS[<TAB>conj_type][<TAB>lemma]` 形式です。
+現在の TSV 行は `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]` 形式です。
 
 ```cpp
-const std::size_t loaded =
-    tokenizer.loadUserDictionaryCount("東京スカイツリー\tNOUN\n");
-if (loaded == 0) {
-  // 読み込み失敗。直後に Tokenizer::lastErrorCode() を確認する。
+const auto loaded =
+    tokenizer->loadUserDictionary("東京スカイツリー\tNOUN\n");
+if (!loaded) {
+  std::fprintf(stderr, "%s\n", loaded.error().message.c_str());
+  return 1;
 }
+std::printf("%zu\n", *loaded);  // 1
 ```
 
-件数が0の場合は失敗です。呼び出し直後にエラーコードを確認してください。バイナリ辞書の読み込みに失敗しても、そのハンドルに読み込み済みの辞書は保持されます。`suzume_dictionary_warning()` の返す借用ポインターは、同じスレッドで次の警告を取得するか、ハンドルを破棄するまで有効です。
+C++ では、読み込みの失敗は返される `Error` で表します。空のソースは `InvalidInput`、読み込める項目のないソースは `Parse` で失敗します。C では2つのローダーとも登録件数を返し、0 は失敗を表して `suzume_last_error()` と `suzume_last_error_code()` が設定されるため、直後に読んでください。読み込みに失敗しても、そのハンドルに読み込み済みの辞書は保持されます。`suzume_dictionary_warning()` が返すのは Suzume が所有するスレッドローカルのコピーで、同じスレッドで次の警告を取得するか、ハンドルを破棄するまで有効です。保持するにはコピーしてください。
 
-リンク中のライブラリのバージョンは、C++ では `suzume::Tokenizer::version()`、C では `suzume_version()` から取得できます。どちらもライブラリの SemVer 文字列を返します。
+リンク中のライブラリのバージョンは、C++ では `suzume::version()`、C では `suzume_version()` から取得できます。どちらもライブラリの SemVer 文字列を返します。
 
 ## 所有権とメモリ確保失敗
 
@@ -284,7 +343,7 @@ C++ 例外が C ABI を越えることはありません。例外を有効にし
 
 ## ABI 互換性
 
-現在の C ABI リビジョンは1です。
+現在の C ABI リビジョンは2です。
 
 ```c
 if (suzume_abi_version() != SUZUME_ABI_VERSION) {
@@ -293,7 +352,7 @@ if (suzume_abi_version() != SUZUME_ABI_VERSION) {
 }
 ```
 
-ヘッダーと、リンクまたは動的読み込みするライブラリを別々に取得する場合は、ライブラリが返した構造体を使う前にこの比較を行ってください。不一致ならサイズやフィールドオフセットを信用できません。配置済みライブラリのヘッダーで利用側を再コンパイルするか、ヘッダーに合うライブラリを配置してください。シンボルの削除やシグネチャ変更はリンク時またはロード時にも失敗します。
+C++ では `Tokenizer::create()` がこの確認を行います。C では、ヘッダーと、リンクまたは動的読み込みするライブラリを別々に取得する場合に、ライブラリが返した構造体を使う前にこの比較を行ってください。不一致ならサイズやフィールドオフセットを信用できません。配置済みライブラリのヘッダーで利用側を再コンパイルするか、ヘッダーに合うライブラリを配置してください。シンボルの削除やシグネチャ変更はリンク時またはロード時にも失敗します。
 
 `suzume_sizeof_*()` と `suzume_offsetof_*()` は、バインディング生成と ABI テストがライブラリ側の構造体レイアウトを調べるための基準です。ABI リビジョン比較の代わりにはなりません。
 
