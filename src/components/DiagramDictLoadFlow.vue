@@ -27,7 +27,7 @@ const m = computed(() =>
         keep: { t: '既存の辞書はそのまま', d: '成功しても失敗しても' },
         edge: { error: 'エラー', short: '短い行', rejected: '拒否', none: '0 件' },
         caption:
-          '失敗した読み込みは、有効な先頭部分も含めて何も入れません。警告は有効な行が 1 つでも入った場合にだけ残り、全行が飛ばされるか拒否されると読み込み自体が失敗します。失敗の枠にある 2 つのメッセージは、順に全行が飛ばされた場合と全エントリが拒否された場合です。',
+          '失敗した読み込みは、有効な先頭部分も含めて何も入れません。警告は有効な行が 1 つでも入った場合にだけ残り、全行が飛ばされるか拒否されると読み込み自体が失敗します。どちらの場合も同じメッセージになります。',
       }
     : {
         head: 'A load parses the whole source, then installs entry by entry',
@@ -48,7 +48,7 @@ const m = computed(() =>
         keep: { t: 'Earlier dictionaries untouched', d: 'on success and on failure' },
         edge: { error: 'error', short: 'short row', rejected: 'rejected', none: 'none' },
         caption:
-          'A failed load installs nothing, not even the valid prefix. Warnings survive only when at least one entry installs; if every row is skipped or every entry rejected, the load itself fails. The two messages in the failure box are the all-rows-skipped and all-entries-rejected cases, in that order.',
+          'A failed load installs nothing, not even the valid prefix. Warnings survive only when at least one entry installs; if every row is skipped or every entry rejected, the load itself fails. Both cases report the same message.',
       }
 )
 </script>
@@ -99,10 +99,9 @@ const m = computed(() =>
       <text class="fg-mxs" x="440" y="412">Skipped N invalid dictionary entries</text>
       <path class="fg-edge fg-edge--danger" d="M288 508H424" marker-end="url(#fg-ad)" />
       <text class="fg-s fg-danger" x="356" y="498" text-anchor="middle">{{ m.edge.none }}</text>
-      <rect class="fg-box fg-box--danger" x="424" y="460" width="504" height="96" rx="8" />
-      <text class="fg-t" x="440" y="488">{{ m.failNone.t }}</text>
-      <text class="fg-mxs" x="440" y="512">Dictionary source contains no loadable entries</text>
-      <text class="fg-mxs" x="440" y="536">Dictionary source contains no valid UTF-8 entries</text>
+      <rect class="fg-box fg-box--danger" x="424" y="472" width="504" height="72" rx="8" />
+      <text class="fg-t" x="440" y="500">{{ m.failNone.t }}</text>
+      <text class="fg-mxs" x="440" y="524">Dictionary source contains no loadable entries</text>
       <!-- outcomes -->
       <rect class="fg-box fg-box--ok" x="32" y="584" width="256" height="72" rx="8" />
       <text class="fg-t" x="48" y="612">{{ m.ok.t }}</text>
