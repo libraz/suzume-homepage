@@ -8,6 +8,8 @@ import TokenOriginLegend from './TokenOriginLegend.vue'
 
 type AnalysisMode = NonNullable<SuzumeOptions['mode']>
 
+const props = defineProps<{ initialText?: string; initialMode?: AnalysisMode }>()
+
 const { isJa } = useI18n()
 
 const examples = computed(() => [
@@ -30,10 +32,10 @@ const examples = computed(() => [
 ])
 
 const modes: AnalysisMode[] = ['normal', 'search', 'split']
-const mode = ref<AnalysisMode>('normal')
+const mode = ref<AnalysisMode>(props.initialMode && modes.includes(props.initialMode) ? props.initialMode : 'normal')
 const mergeCompounds = ref(false)
 
-const input = ref(examples.value[0].text)
+const input = ref(props.initialText ?? examples.value[0].text)
 const morphemes = ref<Morpheme[]>([])
 const tags = ref<Tag[]>([])
 const loading = ref(true)

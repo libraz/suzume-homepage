@@ -6,10 +6,12 @@ import { Suzume, SuzumeError, type Morpheme } from '@/wasm/index.js'
 import TokenChip from './TokenChip.vue'
 import TokenOriginLegend from './TokenOriginLegend.vue'
 
+const props = defineProps<{ initialSource?: string; initialText?: string }>()
+
 const { isJa } = useI18n()
 
-const source = ref(userDictSampleSource)
-const input = ref(userDictSampleText)
+const source = ref(props.initialSource ?? userDictSampleSource)
+const input = ref(props.initialText ?? userDictSampleText)
 const without = ref<Morpheme[]>([])
 const withDict = ref<Morpheme[]>([])
 const installed = ref(0)

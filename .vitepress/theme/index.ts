@@ -24,6 +24,13 @@ import DiagramWasmRuntime from '@/components/DiagramWasmRuntime.vue'
 import DiagramScorerConfig from '@/components/DiagramScorerConfig.vue'
 import DiagramGoBuild from '@/components/DiagramGoBuild.vue'
 import UserDictDemo from '@/components/UserDictDemo.vue'
+import ModeCompareDemo from '@/components/ModeCompareDemo.vue'
+import NormalizeDemo from '@/components/NormalizeDemo.vue'
+import TagDemo from '@/components/TagDemo.vue'
+import DiagramLattice from '@/components/DiagramLattice.vue'
+import DiagramConjFanout from '@/components/DiagramConjFanout.vue'
+import DiagramDictLoadFlow from '@/components/DiagramDictLoadFlow.vue'
+import DiagramTagFilters from '@/components/DiagramTagFilters.vue'
 import Why from '@/components/Why.vue'
 import Layout from './Layout.vue'
 import './custom.css'
@@ -56,6 +63,13 @@ export default {
     app.component('DiagramScorerConfig', DiagramScorerConfig)
     app.component('DiagramGoBuild', DiagramGoBuild)
     app.component('UserDictDemo', UserDictDemo)
+    app.component('ModeCompareDemo', ModeCompareDemo)
+    app.component('NormalizeDemo', NormalizeDemo)
+    app.component('TagDemo', TagDemo)
+    app.component('DiagramLattice', DiagramLattice)
+    app.component('DiagramConjFanout', DiagramConjFanout)
+    app.component('DiagramDictLoadFlow', DiagramDictLoadFlow)
+    app.component('DiagramTagFilters', DiagramTagFilters)
     app.component('Why', Why)
   }
 } satisfies Theme
