@@ -45,11 +45,11 @@ Suzume is not measured by agreement with MeCab, since the two do not aim to prod
 |---|---|
 | Boundary F1 | 0.9998 |
 | Boundary precision / recall | 0.9996 / 1.0000 |
-| Token F1 | 0.9996 |
+| Token F1 | 0.9997 |
 | Token precision / recall | 0.9995 / 0.9998 |
-| Sentences segmented exactly | 0.9993 (6,884 / 6,889) |
+| Sentences segmented exactly | 0.9993 (7,102 / 7,107) |
 
-Scored on November 8, 2026, using Suzume 0.9.15 (commit `5f9a8b50`), over 6,889 cases and 25,286 tokens.
+Scored on November 20, 2026, using Suzume 0.10.0 (commit `68f18ada`), over 7,107 cases and 26,042 tokens.
 
 ```bash
 make dict
