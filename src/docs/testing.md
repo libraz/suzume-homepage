@@ -197,7 +197,7 @@ Run with:
 suzume-cli test --file tests.tsv
 ```
 
-Output shows per-test results and a summary with pass/fail counts.
+The batch command prints details for failures and a summary with pass/fail counts. Add `--verbose` to see passing cases too.
 
 ## Benchmarks
 
@@ -266,6 +266,7 @@ GitHub Actions runs on pushes to `main` and `develop`, and on pull requests to `
 | `score-parity` | Every event except pull requests to `develop` | The debug build and the shipped build give every morpheme of the tokenization test inputs the same score |
 | `cmake-configurations` | Every event except pull requests to `develop` | Each supported CMake build and install configuration |
 | `manylinux-toolchain` | Pushes and pull requests to `main` | Building and testing the wheel with the oldest supported toolchain |
+| `macos-wheel` | Pushes and pull requests to `main` | Builds the Python wheel on macOS 26 (arm64), smoke-tests it outside the checkout, and runs the binding tests against the installed wheel |
 | `build-and-test` | Every event | Native tests with coverage, examples and installed-package consumers, WASM build/size/tests, and native/Python/WASM parity |
 | `python-binding` | Pushes and pull requests to `main` | `ruff check` / `ruff format --check`, `mypy`, `pytest`, and the Python example |
 

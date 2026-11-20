@@ -197,7 +197,7 @@ CLI でバッチテストを実行する場合の入力形式です。
 suzume-cli test --file tests.tsv
 ```
 
-各テストの結果と合格/不合格の集計が表示されます。
+バッチ実行では、失敗したケースの詳細と合格・不合格の件数が表示されます。成功したケースの詳細も表示するには `--verbose` を付けます。
 
 ## ベンチマーク
 
@@ -266,6 +266,7 @@ GitHub Actions は `main` と `develop` への push、および `main` と `deve
 | `score-parity` | `develop` 向け pull request 以外 | デバッグビルドと配布ビルドで、トークン化テスト入力の全形態素のスコアが一致すること |
 | `cmake-configurations` | `develop` 向け pull request 以外 | サポート対象の各 CMake ビルド・インストール構成 |
 | `manylinux-toolchain` | `main` への push と pull request | サポート対象で最古のツールチェーンによる wheel のビルドとテスト |
+| `macos-wheel` | `main` への push と pull request | macOS 26（arm64）で Python wheel をビルドし、チェックアウト外での動作確認と、インストール済み wheel に対するバインディングテストを実行 |
 | `build-and-test` | すべてのイベント | カバレッジ付きネイティブテスト、サンプルとインストール済みパッケージの利用側テスト、WASM ビルド・サイズ・テスト、ネイティブ／Python／WASM の整合性 |
 | `python-binding` | `main` への push と pull request | Python バインディングの `ruff check` / `ruff format --check`、`mypy`、`pytest`、Python サンプル |
 

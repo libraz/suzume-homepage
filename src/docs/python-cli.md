@@ -33,7 +33,9 @@ suzume --mode search "東京の公園"
 suzume analyze --mode search "東京の公園"
 ```
 
-Use `--` before input that begins with a hyphen: after `--`, every operand is text. A first operand that is exactly `analyze` or `version` (before any `--`) is read as the command, not as text. If there is no operand and standard input is an interactive terminal, the command prints `suzume: error: no input text provided` to standard error and exits with status 2. An explicit empty operand (`""`) and empty or newline-only standard input are valid empty input: nothing is printed and the status is 0.
+Use `--` before input that begins with a hyphen or is exactly `analyze`, `version`, or `help`. The CLI treats those three words as commands when they are the first operand before `--`. After `--`, every operand is text.
+
+If there is no operand and standard input is an interactive terminal, the command prints `suzume: error: no input text provided` to standard error and exits with status 2. An explicit empty operand (`""`) or empty or newline-only standard input produces no output and exits with status 0.
 
 ## Output formats
 
