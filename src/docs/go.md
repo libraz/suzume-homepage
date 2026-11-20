@@ -23,12 +23,12 @@ The static library and the dictionaries are both produced from the C++ sources, 
 
 <DiagramGoBuild />
 
-Clone the repository and build it once:
+Clone the repository and build the pinned Suzume source and its dictionaries:
 
 ```bash
 git clone https://github.com/libraz/go-suzume.git
 cd go-suzume
-make lib    # Fetches the Suzume C++ source, builds libsuzume.a and the dictionaries
+make lib    # Fetches the pinned Suzume source, builds libsuzume.a and both dictionaries
 make test   # Optional: run the tests
 ```
 
@@ -39,23 +39,29 @@ go mod edit -replace github.com/libraz/go-suzume=/path/to/go-suzume
 go get github.com/libraz/go-suzume
 ```
 
-The build writes into the checkout, so keep it in a directory you can write to. The Go module cache is read-only and cannot host the build. `make lib` uses every online core by default; on a shared machine, cap it with `make JOBS=4 lib`.
+The build writes into the checkout, so keep it in a directory you can write to. The Go module cache is read-only and cannot host the build. On a shared machine, cap the build parallelism with `make JOBS=4 lib`.
 
-The cgo flags are fixed in the package, so no `pkg-config` setup or `CGO_CFLAGS`/`CGO_LDFLAGS` are needed. At program start the package compares the C ABI revision of its headers with the one `libsuzume.a` was built from; a stale library panics immediately with `suzume: C ABI mismatch: headers describe revision 2, libsuzume.a provides revision 1; run 'make lib' to rebuild`. A library that lacks symbols the package needs fails earlier, at link time. Either way, run `make lib` again.
+The cgo flags are fixed in the package, so no `pkg-config` setup or `CGO_CFLAGS`/`CGO_LDFLAGS` are needed.
 
-`make lib` reuses an existing `csuzume` source tree; it does not update the core automatically. To build against a particular Suzume release, check out that release in a separate Suzume repository, then synchronize it into the Go checkout:
+On a fresh checkout, `make lib` prepares the pinned Suzume source before building. It keeps using a local source selected with `make sync-local`. Run `make sync` to restore the pinned source. To build against changes in a local Suzume checkout, synchronize its tracked source files and dictionary inputs with:
 
 ```bash
 ./sync-upstream.sh --local /path/to/suzume
 make lib
 ```
 
-Synchronization replaces the cached core and dictionaries, so the next build uses the selected source. Two Makefile shortcuts wrap the script:
+Synchronization replaces the cached core and dictionaries, so the next build uses the selected source. `make sync-local` uses the sibling `../suzume` checkout. The script also accepts another checkout path. Locally modified tracked files are copied; ignored files and generated dictionary binaries are not.
 
 | Command | Source |
 |---------|--------|
-| `make sync` | Fetches the upstream default branch (`./sync-upstream.sh`) |
-| `make sync-local` | Copies the sibling `../suzume` checkout (`./sync-upstream.sh --local`) |
+| `make sync` | Fetches the pinned upstream source (`./sync-upstream.sh`) |
+| `make sync-local` | Copies tracked source and dictionary inputs from `../suzume` (`./sync-upstream.sh --local`) |
+
+## Troubleshooting
+
+At startup, the package compares the C ABI revision in its header with the revision in `libsuzume.a`. A mismatch panics with a message such as `suzume: C ABI mismatch: headers describe revision 2, libsuzume.a provides revision 1; run 'make lib' to rebuild`. If the library lacks a symbol required by the package, linking fails first. Run `make lib` in the binding checkout to rebuild the library.
+
+After the core or `libsuzume.a` changes, rebuild the consuming application with `go build -a`. Go's build cache does not track changes to the static archive as a cgo input.
 
 ## Quick start
 
@@ -104,7 +110,7 @@ Output:
 An instance holds native mutable state and is not safe for concurrent calls. Use one instance per goroutine, or serialize access; separate instances may run concurrently, and creating one is inexpensive.
 
 ::: tip Embedded dictionaries
-At package init, the embedded dictionaries are written to a content-addressed directory under the user cache directory, and each instance passes that directory to the core as its data directory. The package does not set `SUZUME_DATA_DIR`. If you set `SUZUME_DATA_DIR` yourself, an instance created while it is set reads that directory instead and reports it in `DictionaryWarnings()`.
+At package init, the embedded dictionaries are written to a content-addressed directory under the user cache directory, and each instance passes that directory to the core as its data directory. The package does not set `SUZUME_DATA_DIR`. If `SUZUME_DATA_DIR` is set when the package initializes, the package skips staging the embedded files. An instance created while the variable is set searches that directory before the core's native fallback paths and reports it in `DictionaryWarnings()`. If the variable is then unset, the package has no staged directory to pass to the core, so the core searches its native fallback paths.
 :::
 
 ## Analysis modes
@@ -143,13 +149,14 @@ The available modes are `ModeNormal` (default), `ModeSearch`, and `ModeSplit`. S
 
 `ScorerOptions` must contain valid JSON. An invalid value makes `NewWithOptions()` return a `*suzume.Error` with `ErrorCodeParse`. `SkipEnvConfig` disables environment configuration but does not disable `ScorerOptions`.
 
-The core and bundled user dictionaries come from one location, chosen as follows (the other bindings are compared in [Dictionary Layers](/docs/user-dictionary#dictionary-layers)):
+The core searches for each dictionary using the paths below. When the core uses its native search paths, it checks `SUZUME_DATA_DIR` first if set. It can find the two dictionaries in different directories. The other bindings are compared in [Dictionary Layers](/docs/user-dictionary#dictionary-layers).
 
-| `DataDirectory` | `SUZUME_DATA_DIR` | Dictionaries are read from |
+| `DataDirectory` | `SUZUME_DATA_DIR` | Dictionary search paths |
 |-----------------|-------------------|----------------------------|
-| non-empty | any | `DataDirectory` only |
-| empty | set when the instance is created | `SUZUME_DATA_DIR`, reported in `DictionaryWarnings()` |
-| empty | unset | The embedded copies, staged in the user cache directory at package init |
+| non-empty | any | Regular files named `core.dic` and `user.dic` in `DataDirectory` only |
+| empty | set when the instance is created | `SUZUME_DATA_DIR` first, then the core's native fallback paths; the environment path is reported in `DictionaryWarnings()` |
+| empty | unset, and unset at package init | The embedded copies, staged in the user cache directory at package init and passed as the only search directory |
+| empty | unset, but set at package init | The core's native fallback search paths; no embedded copy was staged |
 
 `Mode()` reports the current mode. `SetMode()` changes it without reloading dictionaries and returns a `*suzume.Error` with `ErrorCodeInvalidInput` for a mode outside the three above. After `Close()`, `Mode()` returns `ModeInvalid`.
 
@@ -224,7 +231,7 @@ See [Analysis Modes](/docs/analysis-modes#offsets) for when the offsets also ind
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `Surface` | `string` | Surface form as it appears in text |
+| `Surface` | `string` | Token text from the normalized analysis; it can differ from the input after normalization |
 | `POS` | `string` | Part of speech in English (UPPERCASE, e.g. `NOUN`) |
 | `BaseForm` | `string` | [Base form](/docs/glossary#lemma) (dictionary form) |
 | `POSJa` | `string` | Part of speech in Japanese (e.g. 名詞) |
@@ -307,7 +314,7 @@ The `pos_filter` check covers the whole mask: one unknown bit fails the call.
 
 ## User dictionaries
 
-Add custom words to the [user dictionary](/docs/glossary#user-dictionary) at runtime with `LoadUserDictionary()`. Rows are tab-separated: `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`. Anything else, such as a cost column, a comma-delimited layout, or a legacy TSV layout, is rejected with an `ErrorCodeParse` error. The method returns the number of installed entries, after conjugated forms are expanded; the count is always at least 1 on success.
+Add custom words to the [user dictionary](/docs/glossary#user-dictionary) at runtime with `LoadUserDictionary()`. Rows are tab-separated: `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`. Each installed entry, including forms expanded from a conjugation marker, can contain at most 255 UTF-8 bytes in its surface and base form. Surfaces cannot contain NUL. Other layouts, such as a cost column, comma-delimited rows, or the removed legacy TSV format, are rejected with an `ErrorCodeParse` error. The method returns the number of installed entries, after conjugated forms are expanded. When some rows are refused but others load, it returns the installed count and adds warnings to `DictionaryWarnings()`. If a non-empty source has no loadable entries, it returns `ErrorCodeParse` with `Dictionary source contains no loadable entries`.
 
 ```go
 source := []byte("東京公園\tNOUN\n点検する\tVERB\tSURU\n")

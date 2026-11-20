@@ -4,7 +4,7 @@ import { useI18n } from '@/composables/useI18n'
 
 const { isJa } = useI18n()
 
-// Two bands: the one-time checkout build on top, the consumer's build below.
+// Two bands: preparing the native library above, building the consumer below.
 const TOP_Y = 72
 const BOTTOM_Y = 304
 const BOX_H = 96
@@ -14,36 +14,36 @@ const m = computed(() =>
     ? {
         head: 'C++ ソースから、辞書を内蔵した Go バイナリまで',
         title:
-          'go-suzume のチェックアウトで sync-upstream.sh がコアのソースを取り込み、make lib が libsuzume.a と .dic ファイルを生成します。利用側のモジュールは go mod edit -replace でこのチェックアウトを参照し、go build が cgo で静的ライブラリをリンクし、go:embed で辞書を埋め込みます。実行バイナリは起動時に辞書をキャッシュへ書き出します。',
-        checkout: 'go-suzume のチェックアウト内（初回のみ）',
+          'go-suzume のチェックアウトで選択されたコアソースを使い、make lib が libsuzume.a と辞書を生成します。利用側のモジュールは go mod edit -replace でこのチェックアウトを参照し、go build が cgo で静的ライブラリをリンクし、go:embed で辞書を埋め込みます。実行バイナリは起動時に辞書をキャッシュへ書き出します。',
+        checkout: 'go-suzume のチェックアウト内',
         program: '利用側のプログラム',
         vendor: 'コアを取り込む',
-        vendorNote: '未取得なら make lib が実行',
+        vendorNote: '初回は固定版を取得',
         binary: '実行バイナリ',
         binaryA: '辞書を内蔵',
         binaryB: '外部ファイルの配布は不要',
         startup: '起動時',
-        startupA: '.dic をキャッシュへ書き出す',
-        startupB: 'SUZUME_DATA_DIR（未設定時）',
+        startupA: '.dic をキャッシュへ展開',
+        startupB: 'init 時に env 未設定なら',
         caption:
-          '上の段は書き込み可能なチェックアウトで一度だけ行います。利用側のモジュールが見るのは replace 指定を通した成果物だけです。辞書は実行バイナリに入って配布され、起動時に書き出されます。',
+          '上の段は書き込み可能なチェックアウトで行います。利用側のモジュールが見るのは replace 指定を通した成果物です。初期化時に SUZUME_DATA_DIR が設定されていると埋め込み辞書は展開せず、コアの標準検索パスを使います。',
       }
     : {
         head: 'From C++ source to one self-contained Go binary',
         title:
-          'In the go-suzume checkout, sync-upstream.sh vendors the core source and make lib produces libsuzume.a and the .dic files. Your module points at the checkout with go mod edit -replace; go build links the static library through cgo and embeds the dictionaries with go:embed. At startup the binary writes the dictionaries to a cache directory.',
-        checkout: 'One-time build in the checkout',
+          'In a go-suzume checkout, make lib uses the selected core source to build libsuzume.a and both dictionaries. Your module points at the checkout with go mod edit -replace; go build links the static library through cgo and embeds the dictionaries with go:embed. At startup the binary writes the dictionaries to a cache directory.',
+        checkout: 'Build in the checkout',
         program: 'Your program',
         vendor: 'Vendor the core',
-        vendorNote: 'run by make lib if absent',
+        vendorNote: 'pin fetched on first build',
         binary: 'Your binary',
         binaryA: 'dictionaries embedded',
         binaryB: 'no external files to ship',
         startup: 'At startup',
-        startupA: 'writes .dic to the user cache dir',
-        startupB: 'SUZUME_DATA_DIR (if unset)',
+        startupA: 'writes embedded .dic files to cache',
+        startupB: 'if env unset at init',
         caption:
-          'The top band runs once in a writable checkout; your module sees only its outputs, through the replace directive. The dictionaries travel inside the binary and are written out at startup.',
+          'The top band runs in a writable checkout. Your module sees its outputs through the replace directive. If SUZUME_DATA_DIR is set when the package initializes, it skips staging the embedded dictionaries and the core uses its normal search paths.',
       }
 )
 

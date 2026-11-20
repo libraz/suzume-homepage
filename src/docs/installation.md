@@ -88,7 +88,7 @@ uv add suzume
 
 ## Go
 
-The cgo binding builds its C++ core from source, which `go get` cannot do inside the read-only module cache. Clone it, build once, and reference the checkout from your module:
+The cgo binding builds its C++ core from source, which `go get` cannot do inside the read-only module cache. Clone it, build the pinned core and dictionaries, then reference the checkout from your module:
 
 ```bash
 git clone https://github.com/libraz/go-suzume.git
@@ -102,7 +102,7 @@ go mod edit -replace github.com/libraz/go-suzume=/path/to/go-suzume
 go get github.com/libraz/go-suzume
 ```
 
-The resulting application embeds its dictionaries and does not need external dictionary files at runtime. See the [Go bindings guide](/docs/go) for initialization, ownership, options, and API details.
+The resulting application embeds its dictionaries and does not need external dictionary files at runtime. After rebuilding the core, use `go build -a` in the application module so Go relinks the static library. See the [Go bindings guide](/docs/go) for source synchronization, initialization, ownership, options, and API details.
 
 ## Command-line Tools
 

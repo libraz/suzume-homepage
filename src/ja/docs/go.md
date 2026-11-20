@@ -23,12 +23,12 @@ Python ホイールと違いコンパイル済みバイナリは同梱されて�
 
 <DiagramGoBuild />
 
-リポジトリをクローンして一度ビルドします。
+リポジトリをクローンし、固定された Suzume のソースと辞書をビルドします。
 
 ```bash
 git clone https://github.com/libraz/go-suzume.git
 cd go-suzume
-make lib    # Suzume の C++ ソースを取得し、libsuzume.a と辞書をビルド
+make lib    # 固定された Suzume のソースを取得し、libsuzume.a と辞書 2 種をビルド
 make test   # 任意: テストを実行
 ```
 
@@ -39,23 +39,29 @@ go mod edit -replace github.com/libraz/go-suzume=/path/to/go-suzume
 go get github.com/libraz/go-suzume
 ```
 
-ビルド成果物はチェックアウト先に書き込まれるため、書き込み可能なディレクトリに置いてください。Go のモジュールキャッシュは読み取り専用なので、そこにはビルドできません。 `make lib` は既定でオンラインのコアをすべて使います。共有マシンでは `make JOBS=4 lib` のように並列数を制限してください。
+ビルド成果物はチェックアウト先に書き込まれるため、書き込み可能なディレクトリに置いてください。Go のモジュールキャッシュは読み取り専用なので、そこにはビルドできません。共有マシンでは `make JOBS=4 lib` のように並列数を制限できます。
 
-cgo のフラグはパッケージ内に固定されているため、`pkg-config` の設定や `CGO_CFLAGS`／`CGO_LDFLAGS` は不要です。プログラムの起動時に、パッケージのヘッダーが示す C ABI のリビジョンと、`libsuzume.a` のビルド元のリビジョンを比較します。古いライブラリでは `suzume: C ABI mismatch: headers describe revision 2, libsuzume.a provides revision 1; run 'make lib' to rebuild` というメッセージで直ちに panic します。パッケージが必要とするシンボルがないライブラリは、それより早くリンク時に失敗します。どちらの場合も `make lib` をやり直してください。
+cgo のフラグはパッケージ内に固定されているため、`pkg-config` の設定や `CGO_CFLAGS`／`CGO_LDFLAGS` は不要です。
 
-`make lib` は既存の `csuzume` ソースを再利用し、コアを自動更新しません。特定の Suzume リリースでビルドする場合は、別の Suzume リポジトリで対象のリリースをチェックアウトし、Go のチェックアウトへ同期します。
+新規チェックアウトでは、`make lib` がビルド前に固定された Suzume のソースを用意します。`make sync-local` でローカルのソースを選んだ後は、そのソースを使ってビルドします。固定されたソースへ戻すには `make sync` を実行します。ローカルの Suzume チェックアウトにある変更を使う場合は、追跡対象のソースと辞書入力を次のように同期します。
 
 ```bash
 ./sync-upstream.sh --local /path/to/suzume
 make lib
 ```
 
-同期はキャッシュされたコアと辞書を置き換えるため、次のビルドは選んだソースを使います。スクリプトには Makefile の近道が 2 つあります。
+同期はキャッシュされたコアと辞書を置き換えるため、次のビルドは選んだソースを使います。`make sync-local` は隣の `../suzume` チェックアウトを使います。スクリプトには別のチェックアウトのパスも渡せます。ローカルで変更した追跡対象ファイルはコピーされますが、未追跡・無視対象ファイルと生成済み辞書バイナリはコピーされません。
 
 | コマンド | 取得元 |
 |---------|--------|
-| `make sync` | 上流の既定ブランチから取得（`./sync-upstream.sh`） |
-| `make sync-local` | 隣のディレクトリにある `../suzume` をコピー（`./sync-upstream.sh --local`） |
+| `make sync` | 固定された上流ソースを取得（`./sync-upstream.sh`） |
+| `make sync-local` | `../suzume` から追跡対象のソースと辞書入力をコピー（`./sync-upstream.sh --local`） |
+
+コアまたは `libsuzume.a` を更新した後は、利用する Go アプリケーションを `go build -a` で再ビルドしてください。Go のビルドキャッシュは cgo の入力として静的ライブラリの変更を追跡しません。
+
+## トラブルシューティング
+
+起動時にパッケージは、ヘッダーに記録された C ABI リビジョンと `libsuzume.a` のリビジョンを比較します。一致しない場合は `suzume: C ABI mismatch: headers describe revision 2, libsuzume.a provides revision 1; run 'make lib' to rebuild` のように panic します。必要なシンボルがライブラリにない場合は、先にリンクエラーになります。バインディングのチェックアウトで `make lib` を実行し、ライブラリをビルドし直してください。
 
 ## クイックスタート
 
@@ -104,7 +110,7 @@ func main() {
 インスタンスはネイティブ側の可変状態を保持しており、並行呼び出しには安全ではありません。ゴルーチンごとに 1 インスタンスを使うか、アクセスを直列化してください。別々のインスタンスは並行に動作でき、作成コストも小さいです。
 
 ::: tip 埋め込み辞書
-パッケージの init 時に、埋め込まれた辞書はユーザーキャッシュディレクトリ配下のコンテンツアドレス方式のディレクトリへ書き出され、各インスタンスはそのディレクトリをデータディレクトリとしてコアに渡します。パッケージが `SUZUME_DATA_DIR` を設定することはありません。自分で `SUZUME_DATA_DIR` を設定した場合、設定中に作成したインスタンスはそのディレクトリを読み込み、そのことを `DictionaryWarnings()` で通知します。
+パッケージの init 時に、埋め込まれた辞書はユーザーキャッシュディレクトリ配下のコンテンツアドレス方式のディレクトリへ書き出され、各インスタンスはそのディレクトリをデータディレクトリとしてコアに渡します。パッケージが `SUZUME_DATA_DIR` を設定することはありません。パッケージ初期化時に `SUZUME_DATA_DIR` が設定されていると、埋め込み辞書の展開を省きます。変数を設定したままインスタンスを作ると、指定ディレクトリを先に検索し、その後コアの標準検索パスを使います。環境変数のパスは `DictionaryWarnings()` に報告されます。その後で変数を解除すると、コアへ渡す展開先がないため、コアの標準検索パスを使います。
 :::
 
 ## 解析モード
@@ -143,13 +149,14 @@ defer s.Close()
 
 `ScorerOptions` には有効な JSON を指定してください。無効な値を指定すると `NewWithOptions()` は `ErrorCodeParse` を持つ `*suzume.Error` を返します。`SkipEnvConfig` は環境設定を無効にしますが、`ScorerOptions` は無効にしません。
 
-コア辞書と同梱ユーザー辞書は、次の表のとおり 1 か所から読み込まれます（ほかのバインディングは[辞書レイヤー](/ja/docs/user-dictionary#dictionary-layers)で比較しています）。
+コアは、各辞書を次の順に検索します。コアの標準検索を使う場合、`SUZUME_DATA_DIR` が設定されていればそのパスを先に検索します。コア辞書と同梱ユーザー辞書は別々のディレクトリから見つかる場合があります。ほかのバインディングは[辞書レイヤー](/ja/docs/user-dictionary#dictionary-layers)で比較しています。
 
-| `DataDirectory` | `SUZUME_DATA_DIR` | 辞書の読み込み元 |
-|-----------------|-------------------|------------------|
-| 空でない | どちらでも | `DataDirectory` のみ |
-| 空 | インスタンス作成時に設定済み | `SUZUME_DATA_DIR`（`DictionaryWarnings()` で通知） |
-| 空 | 未設定 | 内蔵コピー（パッケージの init 時にユーザーキャッシュディレクトリへ展開） |
+| `DataDirectory` | `SUZUME_DATA_DIR` | 辞書の検索先 |
+|-----------------|-------------------|----------------|
+| 空でない | どちらでも | `DataDirectory` 内の通常ファイル `core.dic` と `user.dic` のみ |
+| 空 | インスタンス作成時に設定済み | `SUZUME_DATA_DIR` を先に検索し、その後コアの標準検索パスを検索。環境変数のパスは `DictionaryWarnings()` に表示 |
+| 空 | 未設定、かつパッケージ初期化時も未設定 | 初期化時にユーザーキャッシュへ展開した埋め込み辞書のみ |
+| 空 | 未設定、ただしパッケージ初期化時は設定済み | 埋め込み辞書は展開されていないため、コアの標準検索パス |
 
 `Mode()` は現在のモードを返します。`SetMode()` は辞書を読み直さずにモードを変更し、3 つ以外のモードには `ErrorCodeInvalidInput` を持つ `*suzume.Error` を返します。`Close()` の後の `Mode()` は `ModeInvalid` を返します。
 
@@ -224,7 +231,7 @@ ABC
 
 | フィールド | 型 | 説明 |
 |-----------|-----|------|
-| `Surface` | `string` | テキスト中に現れる表層形 |
+| `Surface` | `string` | 正規化後の解析で使われたトークン文字列。正規化により入力と異なることがあります |
 | `POS` | `string` | 英語の品詞（大文字、例: `NOUN`） |
 | `BaseForm` | `string` | [原形](/ja/docs/glossary#lemma) |
 | `POSJa` | `string` | 日本語の品詞（例: 名詞） |
@@ -307,7 +314,7 @@ invalid max_tags: -1 (expected an integer from 0 to 4294967295)
 
 ## ユーザー辞書
 
-`LoadUserDictionary()` で、カスタム語を[ユーザー辞書](/ja/docs/glossary#user-dictionary)へ実行時に追加できます。行はタブ区切りで、`surface<TAB>POS[<TAB>conj_type][<TAB>base_form]` の形式です。コスト列、カンマ区切り、従来の TSV レイアウトなどそれ以外の形式は `ErrorCodeParse` のエラーで拒否されます。戻り値は、活用形を展開した後に登録されたエントリ数で、成功時は常に 1 以上です。
+`LoadUserDictionary()` で、カスタム語を[ユーザー辞書](/ja/docs/glossary#user-dictionary)へ実行時に追加できます。行はタブ区切りで、`surface<TAB>POS[<TAB>conj_type][<TAB>base_form]` の形式です。活用マーカーから展開されるエントリも含め、各エントリの表層形と原形は UTF-8 でそれぞれ 255 バイト以下です。表層形に NUL を含めないでください。コスト列、カンマ区切り、削除済みの旧 TSV レイアウトなどは `ErrorCodeParse` で拒否されます。戻り値は、活用形を展開した後に登録されたエントリ数です。一部の行だけ拒否された場合は、登録数を返し、`DictionaryWarnings()` に警告を追加します。空でないソースに読み込み可能なエントリがない場合は、`ErrorCodeParse` と `Dictionary source contains no loadable entries` を返します。
 
 ```go
 source := []byte("東京公園\tNOUN\n点検する\tVERB\tSURU\n")
