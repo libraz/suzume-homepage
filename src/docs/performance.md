@@ -13,10 +13,10 @@ The script measures the public JavaScript API, including result decoding. It fir
 
 | | Median |
 |---|---|
-| Create an instance in a loaded/shared WASM runtime | 2.263 ms |
-| First analysis after creation | 0.439 ms |
-| Steady-state analysis, per text | 0.29 ms |
-| Steady-state throughput | about 3,440 texts/sec, 13,751 tokens/sec |
+| Create an instance in a loaded/shared WASM runtime | 3.174 ms |
+| First analysis after creation | 0.629 ms |
+| Steady-state analysis, per text | 0.443 ms |
+| Steady-state throughput | about 2,255 texts/sec, 9,020 tokens/sec |
 
 ```bash
 make build
@@ -25,7 +25,7 @@ make wasm
 node scripts/measure_wasm_metrics.mjs --instances=3 --iterations=500 --samples=5 --warmup=1
 ```
 
-This run was measured on November 8, 2026, using Suzume 0.9.15 (commit `5f9a8b50`) on an Apple M5 Max (arm64) with Node v24.22.1 and the script's three built-in short texts. Pass `--corpus=/path/to/corpus.txt` to measure another input set. These are Node measurements; they do not predict browser or phone timings.
+This run used the site's bundled Suzume 0.10.0 WASM build (commit `68f18ada`) on November 20, 2026. The measurements used Node v24.22.3 on an Apple M5 Max (arm64) and the script's three built-in short texts. Pass `--corpus=/path/to/corpus.txt` to measure another input set.
 
 The playground on [Getting Started](/docs/getting-started) and [How It Works](/docs/how-it-works) runs its own browser measurement on your device and prints the result below the output. The native CLI has a separate benchmark command:
 
