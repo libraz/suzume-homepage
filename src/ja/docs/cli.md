@@ -316,6 +316,8 @@ suzume-cli: error: parse error: Invalid quoting at line 1: unterminated quoted f
 
 `dict compile` は同じ文面を `compile error: Failed to parse <file>: ` の後ろに出力します。
 
+ソースを解析した後、両コマンドは活用を展開したエントリを検査します。表層形や原形が UTF-8 で 255 バイトを超えるか、表層形に NUL バイトが含まれていると、`Invalid entry at line 1: Dictionary base form exceeds 255 bytes: …` のように行番号と理由を表示し、終了コード 1 で終了します。`dict validate` は問題の件数を表示し、`dict compile` はバイナリ辞書を書き出す前に終了します。
+
 `dict lookup` は、組み込みのエントリ（[L1](/ja/docs/user-dictionary#dictionary-layers)）、`SUZUME_DATA_DIR`（未設定時は `data`）配下の `core/` と `user/` にあるすべての `*.tsv`、および単語の後に指定した追加の TSV／`.dic` パスを検索します。
 
 ### インタラクティブモード
@@ -341,7 +343,7 @@ suzume-cli dict -i user.tsv
 | `layer [N]` | 作業レイヤーを表示・変更（2 = `core.dic`、3 = `user.dic`） |
 | `import <file.tsv> [--skip-duplicates]` | TSV ファイルからエントリをインポート |
 | `analyze <text>` | 現在の辞書でテキストを解析 |
-| `validate` | 辞書を検証 |
+| `validate` | 検証で見つかった問題を表示し、対話セッションを続ける |
 | `compile <output.dic>` | バイナリにコンパイル |
 | `save` | 変更を保存 |
 | `stats` | 統計情報を表示 |

@@ -154,9 +154,11 @@ Python の `suzume` コマンドとネイティブの `suzume-cli` は同じフ�
 
 品詞の列は、長い名前、日本語名、`SYM`、`PHRASE` を含むすべての表記を引き続き受け付けます。
 
+ソース辞書を移行するときは [`suzume-cli dict validate`](/ja/docs/cli#subcommands) を実行してください。実行時の読み込みでも、表層形と原形の長さは UTF-8 で 255 バイト以下に制限され、表層形に NUL バイトを含めると拒否されます。読み込みやコンパイルの前に、検証で該当するソースの行番号を確認できます。実行時にすべてのエントリをスキップすると、`Dictionary source contains no loadable entries` になります。
+
 ## Go
 
-go-suzume は、これらの変更を Suzume 0.10.0 の後に出す自身のリリースで取り込みます。go-suzume はプログラムの起動時に C ABI のリビジョンを確認し、ヘッダーとリンクしたライブラリが食い違うと `suzume: C ABI mismatch: …; run 'make lib' to rebuild` で panic します。
+現在の go-suzume モジュールはこれらの API 変更に対応し、プログラムの起動時に C ABI のリビジョンを確認します。新しいチェックアウトでは `make lib` が固定された Suzume のコアと辞書をビルドします。コアを更新した後は、Go のチェックアウトで `make lib`、利用側のモジュールで `go build -a` を実行してください。ヘッダーとリンクしたライブラリが食い違うと、起動時に `suzume: C ABI mismatch: …; run 'make lib' to rebuild` で panic します。
 
 | 変更前 | 変更後 | 理由 |
 |--------|--------|------|
@@ -169,5 +171,7 @@ go-suzume は、これらの変更を Suzume 0.10.0 の後に出す自身のリ�
 | 範囲外の `MinLength` と `MaxTags` は丸められる | `invalid min_length: -1 (expected an integer from 0 to 4294967295)`（`max_tags` も同様）。不正なモードや品詞マスクも同じ形で失敗する | npm や Python と同じ検証とテキストにするため |
 | `TagOptions.UseLemma`、`Options.SkipUserDictionary`、`Options.ScorerOptionsJSON` | `UseBaseForm`、`SkipBundledUserDictionary`、`ScorerOptions` | ほかのバインディングと同じ名前にするため |
 | `TagOptions.POSFilter` は `uint8` | `TagPOS` になる。`POS*` 定数の値は変わらず、`POSNoun` は代名詞も通す | マスクに名前の付いた型を使うため |
+| `ScorerOptions` は `unary.particle_prior`、`unary.aux_prior`、`unary.pronoun_prior` を受け付ける | `NewWithOptions()` は `ErrorCodeParse`、`Op` は `create`、メッセージは `invalid scorer options: Unknown scorer option: unary.particle_prior`（ほかの削除キーも該当名を表示）で失敗 | スコアラーがこれらの設定を読んでいなかったため |
+| 実行時の辞書読み込みで NUL を含む表層形や 255 バイトを超える原形を受け付ける | 表層形と原形を UTF-8 で 255 バイト以下に制限し、表層形の NUL を拒否。一部の行を読み込んだ場合は件数を返して警告を追加。空でないソースに読み込み可能なエントリがない場合は `ErrorCodeParse`、`Op` `load_user_dictionary`、`Dictionary source contains no loadable entries` を返す | ソース辞書の検証と合わせるため |
 
 追加：`ErrorCodeUnknown`（255）と `ErrClosed`。`AnalysisMode` は `uint8` になり、定数の値は変わりません。

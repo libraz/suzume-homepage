@@ -154,9 +154,11 @@ Source rows are `surface<TAB>POS[<TAB>conj_type][<TAB>base_form]`. The old layou
 
 The POS column keeps its full set of spellings, including long names, Japanese names, `SYM` and `PHRASE`.
 
+When migrating a source dictionary, run [`suzume-cli dict validate`](/docs/cli#subcommands). Runtime loading now limits surface and base-form values to 255 UTF-8 bytes and rejects surfaces containing NUL. The validator reports these problems by source line before you load or compile the file. If runtime loading skips every entry, it reports `Dictionary source contains no loadable entries`.
+
 ## Go
 
-go-suzume adopts these changes in its own release, published after Suzume 0.10.0. It checks the C ABI revision at program start and panics with `suzume: C ABI mismatch: …; run 'make lib' to rebuild` when the header and the linked library disagree.
+The current go-suzume module uses these API changes and checks the C ABI revision at program start. On a fresh checkout, `make lib` builds its pinned Suzume core and dictionaries. After updating the core, run `make lib` in the Go checkout and `go build -a` in the application module. If the header and linked library disagree, startup panics with `suzume: C ABI mismatch: …; run 'make lib' to rebuild`.
 
 | Before | After | Why |
 |--------|-------|-----|
@@ -169,5 +171,7 @@ go-suzume adopts these changes in its own release, published after Suzume 0.10.0
 | Out-of-range `MinLength` and `MaxTags` are clamped | `invalid min_length: -1 (expected an integer from 0 to 4294967295)` (same for `max_tags`); an invalid mode or POS mask fails the same way | Same validation and text as npm and Python |
 | `TagOptions.UseLemma`, `Options.SkipUserDictionary`, `Options.ScorerOptionsJSON` | `UseBaseForm`, `SkipBundledUserDictionary`, `ScorerOptions` | Same names as the other bindings |
 | `TagOptions.POSFilter` is a `uint8` | It is a `TagPOS`; the `POS*` constants keep their values, and `POSNoun` also admits pronouns | A named type for the mask |
+| `ScorerOptions` accepts `unary.particle_prior`, `unary.aux_prior` and `unary.pronoun_prior` | `NewWithOptions()` returns `ErrorCodeParse`, `Op` `create`, and `invalid scorer options: Unknown scorer option: unary.particle_prior` (and the corresponding name for the other removed keys) | The scorer did not read these options |
+| Runtime dictionary loading accepts surfaces with NUL and base forms longer than 255 bytes | Surface and base-form values are limited to 255 UTF-8 bytes, and surfaces cannot contain NUL. Partially accepted sources return the installed count and add warnings. A non-empty source with no loadable entries returns `ErrorCodeParse`, `Op` `load_user_dictionary`, and `Dictionary source contains no loadable entries` | Match the source dictionary validation |
 
 New: `ErrorCodeUnknown` (255) and `ErrClosed`. `AnalysisMode` is a `uint8` with the same constant values.

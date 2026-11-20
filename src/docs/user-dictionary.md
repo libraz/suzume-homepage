@@ -61,12 +61,7 @@ Each row changes the analysis of a sentence:
 
 Use actual tab characters between fields. Blank lines and lines whose first non-whitespace character is `#` are ignored.
 
-Field lengths are counted in bytes after UTF-8 encoding, so the maximum number of characters depends on the text:
-
-| Field | Loaded from source at runtime | Compiled into a `.dic` file |
-|-------|-------------------------------|-----------------------------|
-| `surface` | At most 255 bytes | At most 255 bytes |
-| `base_form` | No byte limit | At most 255 bytes; `dict compile` rejects a longer base form |
+At runtime and when compiling to `.dic`, each entry after conjugation expansion can have at most 255 UTF-8 bytes in its surface and at most 255 in its base form. The surface cannot contain a NUL byte (U+0000).
 
 ### Part-of-speech Values
 
@@ -314,7 +309,7 @@ missing-pos
 生成AI	NOUN
 ```
 
-An entry can also be parsed successfully and then rejected during installation, for example when its surface exceeds the 255-byte limit. Such expanded entries are skipped with a warning when at least one other entry installs. If every expanded entry is rejected, the load fails. Invalid UTF-8 is a parse error and rejects the whole load instead.
+If at least one entry installs, the runtime loader skips any expanded entries that fail the field checks and records `Skipped N invalid dictionary entries`. To check a source file before loading it, run [`suzume-cli dict validate`](/docs/cli#subcommands). Both `dict validate` and `dict compile` report the affected source lines and exit with status 1 when an expanded entry fails these checks.
 
 Warnings from runtime loads are appended to the instance's dictionary-warning list:
 
@@ -329,7 +324,7 @@ Warnings from runtime loads are appended to the instance's dictionary-warning li
 
 `clearUserDictionaries()` and its equivalents clear runtime-load warnings but retain construction-time warnings.
 
-If every data row is skipped, the load fails because there are no loadable entries. Unknown POS values, empty required fields, invalid UTF-8, malformed quoting, and the [removed layouts](#removed-layouts) also fail the whole load. Unexpected non-empty columns after the fourth reject the whole load as well.
+If parsing succeeds but no entries can be installed, the load fails with `Dictionary source contains no loadable entries` (code 4). Unknown POS values, empty required fields, invalid UTF-8, malformed quoting, the [removed layouts](#removed-layouts), and non-empty columns after the fourth cause the entire source load to fail during parsing.
 
 ## Dictionary Layers {#dictionary-layers}
 
@@ -354,7 +349,7 @@ Where `core.dic` and `user.dic` are read from depends on the binding:
 |---------|-------------------------------------|
 | JavaScript | Embedded in the WASM module only. There is no data-directory option and no environment variable |
 | Python | The wheel's bundled data directory only. `SUZUME_DATA_DIR` and `~/.suzume` are not consulted, and there is no `data_directory` argument |
-| Go | `Options.DataDirectory` when set; otherwise `SUZUME_DATA_DIR` when it is set as the instance is created; otherwise the embedded copies, staged in the user cache directory at package init |
+| Go | `Options.DataDirectory` when set. With default options, Go passes the embedded copies staged at startup. If `SUZUME_DATA_DIR` is set at instance creation or the embedded files could not be staged, the core uses its native search order. See the [Go guide](/docs/go) |
 | C++ and C | `data_directory` when set, exclusively; otherwise the first directory that holds each file among `SUZUME_DATA_DIR`, `~/.suzume`, the install data directory, `/usr/local/share/suzume`, `/usr/share/suzume` and `./data`. A build configured with `SUZUME_EMBED_DICT=ON` embeds both files and reads no path or variable |
 | Native CLI | The same search as C++, without a data-directory flag; see [Environment Variables](/docs/cli#environment-variables) |
 

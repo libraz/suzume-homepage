@@ -316,6 +316,8 @@ suzume-cli: error: parse error: Invalid quoting at line 1: unterminated quoted f
 
 `dict compile` prints the same text after `compile error: Failed to parse <file>: `.
 
+After parsing, both commands check the entries produced by conjugation expansion. A surface or base form over 255 UTF-8 bytes, or a surface containing a NUL byte, produces a diagnostic such as `Invalid entry at line 1: Dictionary base form exceeds 255 bytes: …`. Both commands exit with status 1. `dict validate` prints an issue count, and `dict compile` exits before writing a binary dictionary.
+
 `dict lookup` searches the built-in entries ([L1](/docs/user-dictionary#dictionary-layers)), every `*.tsv` under `core/` and `user/` beneath `SUZUME_DATA_DIR` (or the default `data` root), and any additional TSV or `.dic` paths supplied after the word.
 
 ### Interactive Mode
@@ -341,7 +343,7 @@ Interactive commands:
 | `layer [N]` | Show or set the working layer (2 = `core.dic`, 3 = `user.dic`) |
 | `import <file.tsv> [--skip-duplicates]` | Import entries from a TSV file |
 | `analyze <text>` | Analyze text with current dictionary |
-| `validate` | Validate dictionary |
+| `validate` | Report validation issues and stay in the session |
 | `compile <output.dic>` | Compile to binary |
 | `save` | Save changes |
 | `stats` | Show statistics |
