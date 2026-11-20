@@ -9,7 +9,7 @@ This page covers three settings that change what a token is and where it points:
 
 ## Choosing a Mode {#modes}
 
-Every instance runs in one of three modes. The mode decides how long [compound](/docs/glossary#compound) tokens get; it does not change the dictionaries or the [POS](/docs/glossary#pos) tags.
+Every instance runs in one of three modes. The mode controls which [compound](/docs/glossary#compound) candidates Suzume considers and whether it merges consecutive nouns after selecting the best path. It uses the same dictionaries in all three modes.
 
 <DiagramModes />
 
@@ -17,15 +17,15 @@ Every instance runs in one of three modes. The mode decides how long [compound](
 
 | Mode | What it does | Typical use |
 |------|--------------|-------------|
-| `normal` (default) | Applies the [join rules](/docs/glossary#join-rules) and leaves consecutive nouns as separate tokens | Display, highlighting, general text processing |
-| `search` | Everything `normal` does, then merges each run of consecutive nouns into one token | Search-index keys, tag extraction |
-| `split` | Turns off the join rules and noun merging and keeps the finest boundaries | Partial matching, recall-oriented indexing |
+| `normal` (default) | Applies the [join rules](/docs/glossary#join-rules) | Display, highlighting, general text processing |
+| `search` | Applies the join rules and merges runs of consecutive nouns, except formal nouns | Search-index keys, tag extraction |
+| `split` | Skips the join rules and the optional noun-merging step | Partial matching, recall-oriented indexing |
 
-The join rules are candidate generators that offer a longer single token before the best path is chosen. They cover mixed-script words (`Web開発`), compound verbs (`飛び込む`), a noun followed by the destination `行き` (`東京行き`) and similar patterns. `split` skips them and returns `Web` / `開発`, `飛び` / `込む` and `東京` / `行き`. Honorific prefixes are not joined: `お水` is `お` / `水` in every mode.
+The join rules offer longer tokens as candidates before Suzume selects the best path. For example, `split` returns `Web` / `開発` and `飛び` / `込む`. The chosen path can also affect the [POS](/docs/glossary#pos) tags. In `normal` and `search`, `東京行き` is one `NOUN`. In `split`, Suzume returns `東京` (`NOUN`) and `行き` (`VERB`). All three modes return the honorific prefix and noun in `お水` as `お` / `水`.
 
-Consecutive nouns are not a join rule, so whether a run stays whole depends on the candidates. `自然言語処理` is a dictionary entry and `高層建築群` is an unmatched run of kanji, so both stay one token. `高層ビル群` splits into `高層` / `ビル` / `群` because the script changes from kanji to katakana and back. `search` merges those three into `高層ビル群`.
+Both the dictionary entry `取り扱い` and the unmatched kanji run `高層建築群` can form a single token in every mode. `高層ビル群` splits into `高層` / `ビル` / `群` in `normal` and `split` because the script changes from kanji to katakana and back. In `search`, the noun-merging step combines those three into `高層ビル群`.
 
-`split` only removes boundaries the join rules would have added. It cannot invent boundaries the tokenizer has no evidence for: `東京都庁前` stays one token in all three modes. [Register such boundaries in a user dictionary](/docs/user-dictionary#splitting-a-compound).
+`split` still runs merges that apply in every mode, such as joining `作業途中` and folding numeric expressions such as `3億5000万円` into one token. `東京都庁前` also stays one token in all three modes because the candidates leave the kanji run whole. To split it, [register its parts in a user dictionary](/docs/user-dictionary#splitting-a-compound).
 
 Try the modes on your own text:
 
@@ -33,7 +33,7 @@ Try the modes on your own text:
 
 ## Compound Merging {#merge-compounds}
 
-`mergeCompounds` merges runs of consecutive nouns, the same step `search` mode adds. It is off by default.
+`mergeCompounds` enables the same noun-merging step as `search` mode, with [formal nouns](/docs/glossary#formal-noun) excluded. It is off by default.
 
 | Mode | `mergeCompounds: false` | `mergeCompounds: true` |
 |------|-------------------------|------------------------|

@@ -78,8 +78,8 @@ The `mode` option controls how text is segmented:
 | Mode | Segmentation |
 |------|--------------|
 | `normal` | Balanced segmentation for general use (default) |
-| `search` | Search-oriented output that merges consecutive noun compounds into larger searchable units |
-| `split` | Turns off the join rules and noun merging, so tokens stay at their finest boundaries |
+| `search` | Merges runs of consecutive nouns into larger search units, with formal nouns excluded |
+| `split` | Skips the join rules and the optional noun-merging step |
 
 In `normal` mode, `mergeCompounds` controls noun-compound merging. `search` enables merging, while `split` disables it. [Choosing a Mode](/docs/analysis-modes#modes) defines each mode.
 
@@ -91,7 +91,7 @@ In `normal` mode, `mergeCompounds` controls noun-compound merging. `search` enab
 
 | JSON path | Keys (default) | Controls |
 |-----------|----------------|----------|
-| `unary` | `user_dict_bonus` (-2.0), `noun_prior` (0.0), `verb_prior` (0.2), `adj_prior` (0.3), `adv_prior` (0.2) | `user_dict_bonus` is added to every candidate from a user dictionary. The priors are not general POS costs: a word's ordinary cost comes from its category, and each prior is only the base cost of a few join or split candidate paths. `noun_prior` covers honorific 様 joins, suffix-noun joins, unknown-noun joins and the split base cost; `verb_prior`, `adj_prior` and `adv_prior` each feed one join path. Changing a prior leaves ordinary sentences unchanged |
+| `unary` | `user_dict_bonus` (-2.0), `noun_prior` (0.0), `verb_prior` (0.2), `adj_prior` (0.3), `adv_prior` (0.2) | `user_dict_bonus` is added to every candidate from a user dictionary. The priors supply base costs for specific join and split candidates. For example, `noun_prior` affects some noun joins and dictionary splits, and `adj_prior` affects adjective candidates formed with a negative prefix, such as `不十分`. |
 | `candidates.join` | `compound_verb_bonus` (-0.8), `verified_v1_bonus` (-0.3), `verified_noun_bonus` (-0.3) | Bonuses for [join rule](/docs/glossary#join-rules) candidates |
 | `candidates.split` | `alpha_kanji_bonus` (-0.3), `alpha_katakana_bonus` (-0.3), `digit_kanji_1_bonus` (-0.2), `digit_kanji_2_bonus` (-0.2), `duration_period_bonus` (-0.3), `digit_kanji_3_penalty` (0.5), `dict_split_bonus` (-0.5), `split_base_cost` (1.0), `noun_verb_split_bonus` (-1.0), `verified_verb_bonus` (-0.8) | Costs of split candidates: letters beside kanji or katakana, numbers with counters, dictionary words and noun + verb |
 | `bigram` | `noun_to_suffix`, `prefix_to_noun`, `prefix_to_verb`, `pron_to_aux`, `verb_to_verb`, `verb_to_noun`, `verb_to_aux`, `adj_to_aux`, `adj_to_verb`, `adj_to_adj`, `part_to_verb`, `part_to_noun`, `aux_to_part`, `aux_to_aux` | The connection cost between a POS and the one after it, replacing the built-in table value |

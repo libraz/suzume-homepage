@@ -78,8 +78,8 @@ customSuzume.destroy()
 | モード | 分割 |
 |-------|------|
 | `normal` | 汎用向けのバランスの取れた分割（既定） |
-| `search` | 連続する名詞複合語を大きな検索単位として結合する、検索向けの出力 |
-| `split` | 結合規則と名詞の結合を止め、最も細かい境界を残す |
+| `search` | 連続する名詞を大きな検索単位にまとめる。形式名詞は対象外 |
+| `split` | 結合規則と、オプションで有効にする名詞の結合を省く |
 
 `normal` モードでは `mergeCompounds` が名詞複合語の結合を制御します。`search` は結合を有効にし、`split` は無効にします。各モードの定義は[モードの選び方](/ja/docs/analysis-modes#modes)を参照してください。
 
@@ -91,7 +91,7 @@ customSuzume.destroy()
 
 | JSON のパス | キー（既定値） | 制御するもの |
 |-------------|----------------|--------------|
-| `unary` | `user_dict_bonus`（-2.0）、`noun_prior`（0.0）、`verb_prior`（0.2）、`adj_prior`（0.3）、`adv_prior`（0.2） | `user_dict_bonus` はユーザー辞書由来のすべての候補に加えます。prior は品詞全体のコストではありません。語の通常のコストは品詞の分類から決まり、各 prior は一部の結合・分割候補の経路の基本コストにだけ使われます。`noun_prior` は敬称の様の結合、接尾名詞の結合、未知名詞の結合と分割の基本コスト、`verb_prior`、`adj_prior`、`adv_prior` はそれぞれ一つの結合経路に効きます。prior を変えても通常の文の結果は変わりません |
+| `unary` | `user_dict_bonus`（-2.0）、`noun_prior`（0.0）、`verb_prior`（0.2）、`adj_prior`（0.3）、`adv_prior`（0.2） | `user_dict_bonus` はユーザー辞書由来のすべての候補に加えます。各 prior は特定の結合・分割候補の基本コストに使われます。たとえば `noun_prior` は一部の名詞結合や辞書語の分割に、`adj_prior` は `不十分` のように否定の接頭辞が付いた形容詞の候補に効きます。 |
 | `candidates.join` | `compound_verb_bonus`（-0.8）、`verified_v1_bonus`（-0.3）、`verified_noun_bonus`（-0.3） | [結合規則](/ja/docs/glossary#join-rules)の候補への優遇 |
 | `candidates.split` | `alpha_kanji_bonus`（-0.3）、`alpha_katakana_bonus`（-0.3）、`digit_kanji_1_bonus`（-0.2）、`digit_kanji_2_bonus`（-0.2）、`duration_period_bonus`（-0.3）、`digit_kanji_3_penalty`（0.5）、`dict_split_bonus`（-0.5）、`split_base_cost`（1.0）、`noun_verb_split_bonus`（-1.0）、`verified_verb_bonus`（-0.8） | 分割候補のコスト。漢字やカタカナに隣接する英字、数と助数詞、辞書語、名詞＋動詞が対象です |
 | `bigram` | `noun_to_suffix`、`prefix_to_noun`、`prefix_to_verb`、`pron_to_aux`、`verb_to_verb`、`verb_to_noun`、`verb_to_aux`、`adj_to_aux`、`adj_to_verb`、`adj_to_adj`、`part_to_verb`、`part_to_noun`、`aux_to_part`、`aux_to_aux` | ある品詞とその直後の品詞の接続コスト。組み込みの表の値を置き換えます |

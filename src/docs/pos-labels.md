@@ -115,6 +115,8 @@ An extended POS refines the coarse POS: the conjugation form of a verb or adject
 | `AUX_よう` | 様態・比況 | よう |
 | `AUX_KURUWA_POLITE` | Polite ending in historical kuruwa speech | なんし, なんした |
 
+The copula's `で` in `学生である` and `だっ` in `学生だった` both have extended POS `AUX_断定連用` and the conjugation label `連用形`. Their numeric C ABI conjugation forms are distinct because `だっ` is the euphonic form.
+
 **Particles:**
 
 | Value | Description | Example |
@@ -142,7 +144,7 @@ An extended POS refines the coarse POS: the conjugation form of a verb or adject
 | `NOUN_固有` | 固有名詞 | — |
 | `NOUN_姓` | 固有名詞(姓) | 田中, 鈴木 |
 | `NOUN_名` | 固有名詞(名) | 太郎 |
-| `NOUN_数` | 数詞 | 一, 100 |
+| `NOUN_数` | 数詞 | 何ヶ月, 第3 (in 第3回) |
 
 **Other:**
 
@@ -160,7 +162,7 @@ An extended POS refines the coarse POS: the conjugation form of a verb or adject
 | `SUFFIX_直後` | 直後を表す接尾辞 |
 | `SUFFIX_傾向` | 傾向を表す接尾辞 |
 | `SUFFIX_気配` | Trace/indication suffix: っけ (`飾りっけ`) |
-| `SUFFIX_造語` | Word-forming suffix split off after a katakana host or a kana-spelled word: 屋, 代 (`パン屋`, `食べ物屋`) |
+| `SUFFIX_造語` | Word-forming suffix such as 屋 in `パン屋` and `さかな屋`, or 代 in `パン代` |
 | `DET_引用` | 引用を伴う連体詞 |
 | `SYMBOL` | 記号 |
 | `INTJ` | 感動詞 |

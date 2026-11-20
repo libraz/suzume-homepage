@@ -68,7 +68,7 @@ A sound change in the 連用形 of godan verbs before `た` and `て`. The token
 
 ## Suru-Verb {#suru-verb}
 
-A noun that becomes a verb with `する`, such as `点検する` ("to inspect"). Built-in analysis keeps the two apart: `撮影しました` gives `撮影` (`NOUN`), `し` (`VERB`, base form `する`), `ます` and `た`, and `点検する` gives `点検` (`NOUN`) and `する` (`VERB`). A user-dictionary `SURU` row covers only some forms of a suru-verb; see [What a SURU Row Changes](/docs/user-dictionary#suru-verb-rows).
+A verb formed by adding `する` to a noun, as in `点検する` ("to inspect"). Suzume returns `点検` (`NOUN`) and `する` (`VERB`) as separate tokens. For `撮影しました`, it returns `撮影` (`NOUN`), `し` (`VERB`, base form `する`), `まし` (`AUX`, base form `ます`) and `た` (`AUX`). A user-dictionary `SURU` row covers only some forms of a suru-verb. See [What a SURU Row Changes](/docs/user-dictionary#suru-verb-rows).
 
 ## I-Adjective and Na-Adjective {#i-na-adjective}
 
