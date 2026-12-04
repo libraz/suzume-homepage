@@ -1,4 +1,4 @@
-@import './docs.css';
+@import './styles/docs.css';
 @import './styles/figures.css';
 @import './styles/demo.css';
 
@@ -147,37 +147,6 @@ div[class*="language-"] code {
 .dark .vp-code code {
   color: #e1e4e8 !important;
 }
-
-/* Prism-style token colors (fallback for Shiki) */
-.vp-code .token.keyword { color: #d73a49 !important; }
-.vp-code .token.string { color: #032f62 !important; }
-.vp-code .token.comment { color: #6a737d !important; }
-.vp-code .token.operator { color: #d73a49 !important; }
-.vp-code .token.punctuation { color: #24292e !important; }
-.vp-code .token.function { color: #6f42c1 !important; }
-.vp-code .token.variable { color: #e36209 !important; }
-.vp-code .token.builtin { color: #005cc5 !important; }
-.vp-code .token.parameter { color: #032f62 !important; }
-.vp-code .token.property { color: #005cc5 !important; }
-.vp-code .token.number { color: #005cc5 !important; }
-.vp-code .token.class-name { color: #6f42c1 !important; }
-.vp-code .token.constant { color: #005cc5 !important; }
-.vp-code .token.boolean { color: #005cc5 !important; }
-
-.dark .vp-code .token.keyword { color: #f97583 !important; }
-.dark .vp-code .token.string { color: #9ecbff !important; }
-.dark .vp-code .token.comment { color: #6a737d !important; }
-.dark .vp-code .token.operator { color: #f97583 !important; }
-.dark .vp-code .token.punctuation { color: #e1e4e8 !important; }
-.dark .vp-code .token.function { color: #b392f0 !important; }
-.dark .vp-code .token.variable { color: #ffab70 !important; }
-.dark .vp-code .token.builtin { color: #79b8ff !important; }
-.dark .vp-code .token.parameter { color: #9ecbff !important; }
-.dark .vp-code .token.property { color: #79b8ff !important; }
-.dark .vp-code .token.number { color: #79b8ff !important; }
-.dark .vp-code .token.class-name { color: #b392f0 !important; }
-.dark .vp-code .token.constant { color: #79b8ff !important; }
-.dark .vp-code .token.boolean { color: #79b8ff !important; }
 
 /* Smooth transitions - scoped to interactive elements (avoids blanket theme-switch smear) */
 a,
