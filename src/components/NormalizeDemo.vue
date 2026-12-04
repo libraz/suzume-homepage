@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
-import { Suzume, SuzumeError, type AnalysisResult } from '@/wasm/index.js'
+import { Suzume, SuzumeError, type AnalysisResult } from '@libraz/suzume'
+import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from './TokenChip.vue'
 
 const { isJa } = useI18n()
@@ -30,7 +31,6 @@ const error = ref('')
 
 let suzume: Suzume | null = null
 let debounce: ReturnType<typeof setTimeout> | undefined
-let wasmPath = ''
 // Guards against an older re-creation finishing after a newer one.
 let generation = 0
 
@@ -57,7 +57,7 @@ async function recreate() {
   const current = ++generation
   try {
     const next = await Suzume.create({
-      wasmPath,
+      wasmPath: SUZUME_WASM_URL,
       preserveCase: preserveCase.value,
       preserveVu: preserveVu.value,
       preserveSymbols: preserveSymbols.value,
@@ -91,7 +91,6 @@ watch([preserveCase, preserveVu, preserveSymbols], () => {
 })
 
 onMounted(async () => {
-  wasmPath = new URL('../wasm/suzume.wasm', import.meta.url).href
   await recreate()
   loading.value = false
 })

@@ -18,7 +18,7 @@
     "licenseNote": "Source and issues on GitHub",
     "releaseLabel": "Release",
     "beta": "Beta",
-    "buildNote": "Build {hash}",
+    "releaseNote": "Release notes on GitHub",
     "benchLabel": "Measured",
     "benchLink": "Speed and accuracy, with method"
   },

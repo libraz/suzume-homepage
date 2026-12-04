@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue'
 import { useI18n } from '@/composables/useI18n'
-import { SUZUME_VERSION, WASM_COMMIT_HASH, WASM_GZIP_KB, WASM_SIZE_KB } from '@/wasm/metadata'
+import { SUZUME_VERSION, WASM_GZIP_KB, WASM_RELEASE_TAG, WASM_SIZE_KB } from '@/wasm/metadata'
 
 const { t, isJa } = useI18n()
 
 const repoUrl = 'https://github.com/libraz/suzume'
-const buildLink = `${repoUrl}/commit/${WASM_COMMIT_HASH}`
+const releaseLink = `${repoUrl}/releases/tag/${WASM_RELEASE_TAG}`
 const runtimes = ['Browser', 'Node.js', 'Deno', 'Bun', 'Python', 'Go', 'C/C++']
 
 type RuntimeKey = 'js' | 'python' | 'go' | 'cpp'
@@ -134,9 +134,7 @@ onUnmounted(() => clearTimeout(copiedTimer))
         <dt>{{ t('homeHero.releaseLabel') }}</dt>
         <dd>
           <span class="fact-value sz-num">v{{ SUZUME_VERSION }} <span class="beta">{{ t('homeHero.beta') }}</span></span>
-          <a class="fact-note sz-num" :href="buildLink" target="_blank" rel="noopener">{{
-            t('homeHero.buildNote', { hash: WASM_COMMIT_HASH.slice(0, 8) })
-          }} ↗</a>
+          <a class="fact-note" :href="releaseLink" target="_blank" rel="noopener">{{ t('homeHero.releaseNote') }} ↗</a>
         </dd>
       </div>
       <div class="fact">

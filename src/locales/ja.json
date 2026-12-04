@@ -18,7 +18,7 @@
     "licenseNote": "ソースと Issue は GitHub で公開",
     "releaseLabel": "リリース",
     "beta": "Beta",
-    "buildNote": "ビルド {hash}",
+    "releaseNote": "GitHub のリリースノート",
     "benchLabel": "計測",
     "benchLink": "速度と精度（計測条件つき）"
   },

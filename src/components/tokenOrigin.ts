@@ -1,4 +1,4 @@
-import type { Morpheme } from '@/wasm/index.js'
+import type { Morpheme } from '@libraz/suzume'
 
 export type TokenOrigin = 'dictionary' | 'user' | 'generated'
 

@@ -2,7 +2,8 @@
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { typewriterSampleTexts } from '@/data/demoSamples'
-import { Suzume, type Morpheme } from '@/wasm/index.js'
+import { Suzume, type Morpheme } from '@libraz/suzume'
+import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from './TokenChip.vue'
 
 const { t } = useI18n()
@@ -78,8 +79,7 @@ function stopTyping() {
 
 onMounted(async () => {
   try {
-    const wasmPath = new URL('../wasm/suzume.wasm', import.meta.url).href
-    suzume = await Suzume.create({ wasmPath })
+    suzume = await Suzume.create({ wasmPath: SUZUME_WASM_URL })
     preAnalyze()
     loading.value = false
     scheduleNextMorpheme()

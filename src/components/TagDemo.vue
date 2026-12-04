@@ -2,7 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { tagSampleTexts } from '@/data/demoSamples'
-import { Suzume, SuzumeError, type Morpheme, type Tag, type TagOptions, type TagPosLabel } from '@/wasm/index.js'
+import { Suzume, SuzumeError, type Morpheme, type Tag, type TagOptions, type TagPosLabel } from '@libraz/suzume'
+import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from './TokenChip.vue'
 
 const { isJa } = useI18n()
@@ -134,8 +135,7 @@ watch(
 
 onMounted(async () => {
   try {
-    const wasmPath = new URL('../wasm/suzume.wasm', import.meta.url).href
-    suzume = await Suzume.create({ wasmPath })
+    suzume = await Suzume.create({ wasmPath: SUZUME_WASM_URL })
     loading.value = false
     analyze()
   } catch {

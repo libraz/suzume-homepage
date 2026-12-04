@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { gzipSync } from 'node:zlib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -9,7 +10,7 @@ import {
   tagSampleTexts,
   typewriterSampleTexts,
 } from '../src/data/demoSamples.js'
-import { Suzume, version } from '../src/wasm/index.js'
+import { Suzume, version } from '@libraz/suzume'
 import wasmMeta from '../src/wasm/meta.json'
 
 interface TokenDiffClaim {
@@ -63,8 +64,10 @@ describe('documented JavaScript samples', () => {
     suzumeWithSymbols.destroy()
   })
 
-  it('matches the shipped WASM size and hash to its display metadata', () => {
-    const bytes = readFileSync(new URL('../src/wasm/suzume.wasm', import.meta.url))
+  it('matches the installed WASM size and hash to its display metadata', () => {
+    const require = createRequire(import.meta.url)
+    expect(require('@libraz/suzume/package.json').version).toBe(wasmMeta.version)
+    const bytes = readFileSync(require.resolve('@libraz/suzume/wasm'))
     expect(bytes.length).toBe(wasmMeta.size)
     expect(gzipSync(bytes).length).toBe(wasmMeta.gzipSize)
     expect(createHash('md5').update(bytes).digest('hex')).toBe(wasmMeta.md5)

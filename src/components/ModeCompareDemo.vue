@@ -2,7 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { modeSampleText } from '@/data/demoSamples'
-import { Suzume, SuzumeError, type AnalysisMode, type Morpheme } from '@/wasm/index.js'
+import { Suzume, SuzumeError, type AnalysisMode, type Morpheme } from '@libraz/suzume'
+import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from './TokenChip.vue'
 
 const { isJa } = useI18n()
@@ -19,7 +20,6 @@ const error = ref('')
 
 let suzume: Suzume | null = null
 let debounce: ReturnType<typeof setTimeout> | undefined
-let wasmPath = ''
 // Guards against an older re-creation finishing after a newer one.
 let generation = 0
 
@@ -70,7 +70,7 @@ watch(mergeCompounds, async (value) => {
   if (!suzume) return
   const current = ++generation
   try {
-    const next = await Suzume.create({ wasmPath, mergeCompounds: value })
+    const next = await Suzume.create({ wasmPath: SUZUME_WASM_URL, mergeCompounds: value })
     if (current !== generation) {
       next.destroy()
       return
@@ -85,8 +85,7 @@ watch(mergeCompounds, async (value) => {
 
 onMounted(async () => {
   try {
-    wasmPath = new URL('../wasm/suzume.wasm', import.meta.url).href
-    suzume = await Suzume.create({ wasmPath, mergeCompounds: mergeCompounds.value })
+    suzume = await Suzume.create({ wasmPath: SUZUME_WASM_URL, mergeCompounds: mergeCompounds.value })
     loading.value = false
     analyze()
   } catch {

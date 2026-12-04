@@ -2,7 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { modeSampleText, playgroundSampleTexts } from '@/data/demoSamples'
-import { Suzume, type Morpheme, type SuzumeOptions, type Tag, version as suzumeVersion } from '@/wasm/index.js'
+import { Suzume, type Morpheme, type SuzumeOptions, type Tag, version as suzumeVersion } from '@libraz/suzume'
+import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from './TokenChip.vue'
 import TokenOriginLegend from './TokenOriginLegend.vue'
 
@@ -51,7 +52,6 @@ const tokensPerSecond = ref(0)
 
 let suzume: Suzume | null = null
 let debounce: ReturnType<typeof setTimeout> | undefined
-let wasmPath = ''
 // Guards against an older re-creation finishing after a newer one.
 let generation = 0
 
@@ -120,7 +120,7 @@ watch(mergeCompounds, async (value) => {
   if (!suzume) return
   const current = ++generation
   try {
-    const next = await Suzume.create({ wasmPath, mode: mode.value, mergeCompounds: value })
+    const next = await Suzume.create({ wasmPath: SUZUME_WASM_URL, mode: mode.value, mergeCompounds: value })
     if (current !== generation) {
       next.destroy()
       return
@@ -137,11 +137,10 @@ watch(mergeCompounds, async (value) => {
 
 onMounted(async () => {
   try {
-    wasmPath = new URL('../wasm/suzume.wasm', import.meta.url).href
     const startedAt = performance.now()
-    suzume = await Suzume.create({ wasmPath, mode: mode.value, mergeCompounds: mergeCompounds.value })
+    suzume = await Suzume.create({ wasmPath: SUZUME_WASM_URL, mode: mode.value, mergeCompounds: mergeCompounds.value })
     initMs.value = performance.now() - startedAt
-    version.value = await suzumeVersion({ wasmPath })
+    version.value = await suzumeVersion({ wasmPath: SUZUME_WASM_URL })
     loading.value = false
     analyze()
   } catch {

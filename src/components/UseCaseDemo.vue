@@ -2,7 +2,8 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { analysisSampleTexts, baseFormSampleTexts, tagSampleTexts } from '@/data/demoSamples'
-import { Suzume, type Morpheme, type Tag } from '@/wasm/index.js'
+import { Suzume, type Morpheme, type Tag } from '@libraz/suzume'
+import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from './TokenChip.vue'
 import { posCategory } from './tokenOrigin'
 
@@ -128,8 +129,7 @@ watch(analyzeInput, (text) => analyzeText(text))
 
 onMounted(async () => {
   try {
-    const wasmPath = new URL('../wasm/suzume.wasm', import.meta.url).href
-    suzume = await Suzume.create({ wasmPath })
+    suzume = await Suzume.create({ wasmPath: SUZUME_WASM_URL })
     loading.value = false
     // Set default examples and analyze
     tagInput.value = tagExamples.value[0].text

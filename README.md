@@ -17,8 +17,8 @@ yarn build
 # Preview production build
 yarn preview
 
-# Copy WASM from ../suzume/bindings/wasm/dist
-yarn copy:wasm
+# Regenerate src/wasm/meta.json after bumping @libraz/suzume
+yarn update:wasm-meta
 ```
 
 ## License

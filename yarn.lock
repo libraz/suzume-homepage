@@ -506,6 +506,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@libraz/suzume@npm:0.10.1":
+  version: 0.10.1
+  resolution: "@libraz/suzume@npm:0.10.1"
+  checksum: 10c0/93267af36291e38bb1f6a0186b147b897b57540a12eaef3dbac5c7da51e2bd8c103811a5486e7961c22a44aaeec20b389958cfda88a6517be9a9e6e5e09ee3e2
+  languageName: node
+  linkType: hard
+
 "@npmcli/agent@npm:^4.0.0":
   version: 4.0.0
   resolution: "@npmcli/agent@npm:4.0.0"
@@ -2620,6 +2627,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "suzume-homepage@workspace:."
   dependencies:
+    "@libraz/suzume": "npm:0.10.1"
     "@resvg/resvg-js": "npm:^2.6.2"
     opentype.js: "npm:^2.0.0"
     vite: "npm:^8.3.6"
