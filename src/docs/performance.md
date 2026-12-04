@@ -13,10 +13,10 @@ The script measures the public JavaScript API, including result decoding. It fir
 
 | | Median |
 |---|---|
-| Create an instance in a loaded/shared WASM runtime | 3.174 ms |
-| First analysis after creation | 0.629 ms |
-| Steady-state analysis, per text | 0.443 ms |
-| Steady-state throughput | about 2,255 texts/sec, 9,020 tokens/sec |
+| Create an instance in a loaded/shared WASM runtime | 2.186 ms |
+| First analysis after creation | 0.118 ms |
+| Steady-state analysis, per text | 0.063 ms |
+| Steady-state throughput | about 15,801 texts/sec, 63,205 tokens/sec |
 
 ```bash
 make build
@@ -25,7 +25,7 @@ make wasm
 node scripts/measure_wasm_metrics.mjs --instances=3 --iterations=500 --samples=5 --warmup=1
 ```
 
-This run used the site's bundled Suzume 0.10.0 WASM build (commit `68f18ada`) on November 20, 2026. The measurements used Node v24.22.3 on an Apple M5 Max (arm64) and the script's three built-in short texts. Pass `--corpus=/path/to/corpus.txt` to measure another input set.
+This run used the WASM build from the published `@libraz/suzume` 0.10.1 package, which this site serves, on December 5, 2026. The measurements used Node v24.23.0 on an Apple M5 Max (arm64) and the script's three built-in short texts. Pass `--corpus=/path/to/corpus.txt` to measure another input set.
 
 The playground on [Getting Started](/docs/getting-started) and [How It Works](/docs/how-it-works) runs its own browser measurement on your device and prints the result below the output. The native CLI has a separate benchmark command:
 
@@ -49,7 +49,7 @@ Suzume is not measured by agreement with MeCab, since the two do not aim to prod
 | Token precision / recall | 0.9995 / 0.9998 |
 | Sentences segmented exactly | 0.9993 (7,102 / 7,107) |
 
-Scored on November 20, 2026, using Suzume 0.10.0 (commit `68f18ada`), over 7,107 cases and 26,042 tokens.
+Scored on December 5, 2026, using Suzume 0.10.1, over 7,107 cases and 26,042 tokens.
 
 ```bash
 make dict
