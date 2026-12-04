@@ -10,8 +10,10 @@ const { t } = useI18n()
 // and licence live there, so the grid keeps the three behavioural points.
 const icons: Record<string, string> = {
   client: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18"/><path d="M8 21h8"/>',
-  unknown: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10z"/><path d="M19 15v4"/><path d="M17 17h4"/>',
-  userDict: '<path d="M4 19.5V5a2 2 0 0 1 2-2h13v14H6a2 2 0 0 0-2 2.5z"/><path d="M6 21h13v-4"/><path d="M12 7v6"/><path d="M9 10h6"/>',
+  unknown:
+    '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10z"/><path d="M19 15v4"/><path d="M17 17h4"/>',
+  userDict:
+    '<path d="M4 19.5V5a2 2 0 0 1 2-2h13v14H6a2 2 0 0 0-2 2.5z"/><path d="M6 21h13v-4"/><path d="M12 7v6"/><path d="M9 10h6"/>',
 }
 
 const items = computed(() => [

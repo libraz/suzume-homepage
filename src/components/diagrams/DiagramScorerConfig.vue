@@ -19,7 +19,12 @@ const m = computed(() =>
         title:
           'スコアラーオプションの適用順。組み込みの既定値、SUZUME_SCORER_CONFIG の JSON ファイル、SUZUME_SCORER_ 環境変数、プログラムから渡すオプションの順に適用します。環境変数の層は --skip-env-config または skipEnvConfig でまとめて無視でき、WASM ビルドには存在しません。',
         envBand: '環境変数レイヤー（ネイティブのみ）',
-        rows: ['組み込みの既定値', 'JSON ファイル', 'オプション単位の環境変数', 'プログラムから渡すオプション'],
+        rows: [
+          '組み込みの既定値',
+          'JSON ファイル',
+          'オプション単位の環境変数',
+          'プログラムから渡すオプション',
+        ],
         defaults: 'コアに内蔵',
         program: '生成時に渡す JSON',
         skipBy: '両方とも次の指定で無視',

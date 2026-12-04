@@ -8,11 +8,39 @@ const { isJa } = useI18n()
 // 食べて and 食べれば. conjForm is the stem token's value, pos the next token's.
 const ROW_Y = [72, 136, 200, 264, 328]
 const rows = [
-  { stem: 0, next: 'ない', pos: 'AUX', form: '未然形', en: 'negative', ja: '否定' },
-  { stem: 0, next: 'ます', pos: 'AUX', form: '連用形', en: 'polite', ja: '丁寧' },
+  {
+    stem: 0,
+    next: 'ない',
+    pos: 'AUX',
+    form: '未然形',
+    en: 'negative',
+    ja: '否定',
+  },
+  {
+    stem: 0,
+    next: 'ます',
+    pos: 'AUX',
+    form: '連用形',
+    en: 'polite',
+    ja: '丁寧',
+  },
   { stem: 0, next: 'た', pos: 'AUX', form: '連用形', en: 'past', ja: '過去' },
-  { stem: 0, next: 'て', pos: 'PARTICLE', form: '連用形', en: 'te-form', ja: 'て形' },
-  { stem: 1, next: 'ば', pos: 'PARTICLE', form: '仮定形', en: 'conditional', ja: '仮定' },
+  {
+    stem: 0,
+    next: 'て',
+    pos: 'PARTICLE',
+    form: '連用形',
+    en: 'te-form',
+    ja: 'て形',
+  },
+  {
+    stem: 1,
+    next: 'ば',
+    pos: 'PARTICLE',
+    form: '仮定形',
+    en: 'conditional',
+    ja: '仮定',
+  },
 ]
 const stems = [
   { text: '食べ', y: 156 },

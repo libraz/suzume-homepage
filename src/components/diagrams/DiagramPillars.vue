@@ -13,25 +13,51 @@ const m = computed(() =>
         head: 'バイナリを小さく保つ 3 つの設計',
         desc: '最小限の辞書、文法パターン、規則によるスコアリングの 3 つが、辞書込みで小さな WASM バイナリにまとまります。',
         cards: [
-          { h: '最小限の辞書', a: '機能語・助詞・助動詞と', b: '選んだ例外語を中心に収録' },
-          { h: '文法パターン', a: '文字種と活用語尾から', b: '未知語の候補を作る' },
-          { h: '規則によるスコアリング', a: '接続コストを実行時に計算', b: '接続行列は同梱しない' },
+          {
+            h: '最小限の辞書',
+            a: '機能語・助詞・助動詞と',
+            b: '選んだ例外語を中心に収録',
+          },
+          {
+            h: '文法パターン',
+            a: '文字種と活用語尾から',
+            b: '未知語の候補を作る',
+          },
+          {
+            h: '規則によるスコアリング',
+            a: '接続コストを実行時に計算',
+            b: '接続行列は同梱しない',
+          },
         ],
         resultH: '小さな WASM バイナリ',
         resultD: `辞書を含めて gzip 後に約 ${WASM_GZIP_SIZE}`,
-        caption: 'どの設計も、大きなデータファイルをコンパクトなコードか厳選した小さな一覧に置き換えます。そのため辞書をバイナリの中に収められます。',
+        caption:
+          'どの設計も、大きなデータファイルをコンパクトなコードか厳選した小さな一覧に置き換えます。そのため辞書をバイナリの中に収められます。',
       }
     : {
         head: 'Three design choices keep the binary small',
         desc: 'A minimal dictionary, grammar patterns and rule-based scoring combine into one small WASM binary with its dictionaries included.',
         cards: [
-          { h: 'Minimal dictionary', a: 'Function words, particles', b: 'and selected exceptions' },
-          { h: 'Grammar patterns', a: 'Unknown words proposed from', b: 'character type and endings' },
-          { h: 'Rule-based scoring', a: 'Connection costs computed', b: 'at runtime; no matrix shipped' },
+          {
+            h: 'Minimal dictionary',
+            a: 'Function words, particles',
+            b: 'and selected exceptions',
+          },
+          {
+            h: 'Grammar patterns',
+            a: 'Unknown words proposed from',
+            b: 'character type and endings',
+          },
+          {
+            h: 'Rule-based scoring',
+            a: 'Connection costs computed',
+            b: 'at runtime; no matrix shipped',
+          },
         ],
         resultH: 'One small WASM binary',
         resultD: `About ${WASM_GZIP_SIZE} gzipped, dictionaries included`,
-        caption: 'Each choice replaces a large data file with compact code or a short curated list, which is what lets the dictionaries live inside the binary.',
+        caption:
+          'Each choice replaces a large data file with compact code or a short curated list, which is what lets the dictionaries live inside the binary.',
       }
 )
 </script>

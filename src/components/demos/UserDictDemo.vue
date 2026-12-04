@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { type Morpheme, Suzume, SuzumeError } from '@libraz/suzume'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { userDictSampleSource, userDictSampleText } from '@/data/demoSamples'
-import { Suzume, SuzumeError, type Morpheme } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from '../tokens/TokenChip.vue'
 import TokenOriginLegend from '../tokens/TokenOriginLegend.vue'
@@ -13,11 +13,11 @@ const { isJa } = useI18n()
 
 const source = ref(props.initialSource ?? userDictSampleSource)
 const input = ref(props.initialText ?? userDictSampleText)
-const without = ref<Morpheme[]>([])
-const withDict = ref<Morpheme[]>([])
+const without = ref<readonly Morpheme[]>([])
+const withDict = ref<readonly Morpheme[]>([])
 const installed = ref(0)
 const loadError = ref('')
-const warnings = ref<string[]>([])
+const warnings = ref<readonly string[]>([])
 const loading = ref(true)
 const fatal = ref('')
 
@@ -86,7 +86,8 @@ const label = computed(() => ({
   without: isJa() ? 'ユーザー辞書なし' : 'Without user dictionary',
   with: isJa() ? 'ユーザー辞書あり' : 'With user dictionary',
   loading: isJa() ? 'WASM を読み込み中...' : 'Loading WASM...',
-  installed: (n: number) => (isJa() ? `${n} 件を登録しました` : `${n} ${n === 1 ? 'entry' : 'entries'} installed`),
+  installed: (n: number) =>
+    isJa() ? `${n} 件を登録しました` : `${n} ${n === 1 ? 'entry' : 'entries'} installed`,
   failed: isJa() ? '読み込みに失敗しました' : 'Load failed',
   empty: isJa() ? '辞書が空です' : 'Dictionary is empty',
 }))

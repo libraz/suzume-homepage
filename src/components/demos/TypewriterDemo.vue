@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { type Morpheme, Suzume } from '@libraz/suzume'
+import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { typewriterSampleTexts } from '@/data/demoSamples'
-import { Suzume, type Morpheme } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from '../tokens/TokenChip.vue'
 
@@ -15,7 +15,7 @@ const displayedMorphemes = ref<Morpheme[]>([])
 const loading = ref(true)
 
 let suzume: Suzume | null = null
-let preAnalyzedSentences: { text: string; morphemes: Morpheme[] }[] = []
+let preAnalyzedSentences: { text: string; morphemes: readonly Morpheme[] }[] = []
 let sentenceIndex = 0
 let morphemeIndex = 0
 let typingTimeout: ReturnType<typeof setTimeout> | null = null
@@ -28,7 +28,7 @@ const containerRef = ref<HTMLElement | null>(null)
 function preAnalyze() {
   if (!suzume) return
 
-  preAnalyzedSentences = sentences.map(sentence => ({
+  preAnalyzedSentences = sentences.map((sentence) => ({
     text: sentence,
     morphemes: suzume!.analyze(sentence),
   }))
@@ -44,7 +44,7 @@ function typeNextMorpheme() {
     morphemeIndex++
 
     // Scroll container to the right
-    nextTick(() => {
+    nextTick().then(() => {
       if (containerRef.value) {
         containerRef.value.scrollLeft = containerRef.value.scrollWidth
       }

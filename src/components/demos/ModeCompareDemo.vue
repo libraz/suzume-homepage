@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { type AnalysisMode, type Morpheme, Suzume, SuzumeError } from '@libraz/suzume'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { modeSampleText } from '@/data/demoSamples'
-import { Suzume, SuzumeError, type AnalysisMode, type Morpheme } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from '../tokens/TokenChip.vue'
 
@@ -10,7 +10,13 @@ const { isJa } = useI18n()
 
 const modes: AnalysisMode[] = ['normal', 'search', 'split']
 
-type Row = { mode: AnalysisMode; tokens: Morpheme[]; differs: boolean[]; added: number; removed: number }
+type Row = {
+  mode: AnalysisMode
+  tokens: Morpheme[]
+  differs: boolean[]
+  added: number
+  removed: number
+}
 
 const input = ref(modeSampleText)
 const mergeCompounds = ref(false)
@@ -56,7 +62,8 @@ function analyze() {
     })
     error.value = ''
   } catch (e) {
-    error.value = e instanceof SuzumeError ? e.message : isJa() ? '解析に失敗しました。' : 'Analysis failed.'
+    error.value =
+      e instanceof SuzumeError ? e.message : isJa() ? '解析に失敗しました。' : 'Analysis failed.'
   }
 }
 
@@ -70,7 +77,10 @@ watch(mergeCompounds, async (value) => {
   if (!suzume) return
   const current = ++generation
   try {
-    const next = await Suzume.create({ wasmPath: SUZUME_WASM_URL, mergeCompounds: value })
+    const next = await Suzume.create({
+      wasmPath: SUZUME_WASM_URL,
+      mergeCompounds: value,
+    })
     if (current !== generation) {
       next.destroy()
       return
@@ -79,13 +89,21 @@ watch(mergeCompounds, async (value) => {
     suzume = next
     analyze()
   } catch (e) {
-    error.value = e instanceof SuzumeError ? e.message : isJa() ? 'Suzume WASM の読み込みに失敗しました。' : 'Failed to load Suzume WASM.'
+    error.value =
+      e instanceof SuzumeError
+        ? e.message
+        : isJa()
+          ? 'Suzume WASM の読み込みに失敗しました。'
+          : 'Failed to load Suzume WASM.'
   }
 })
 
 onMounted(async () => {
   try {
-    suzume = await Suzume.create({ wasmPath: SUZUME_WASM_URL, mergeCompounds: mergeCompounds.value })
+    suzume = await Suzume.create({
+      wasmPath: SUZUME_WASM_URL,
+      mergeCompounds: mergeCompounds.value,
+    })
     loading.value = false
     analyze()
   } catch {
@@ -109,8 +127,12 @@ const label = computed(() => ({
   base: isJa() ? '基準' : 'baseline',
   same: isJa() ? 'normal と同じ境界' : 'same boundaries as normal',
   diff: (added: number, removed: number) =>
-    isJa() ? `normal との差: 境界 +${added} / −${removed}` : `vs normal: ${added} ${added === 1 ? 'boundary' : 'boundaries'} added, ${removed} removed`,
-  legend: isJa() ? '破線の枠は、normal には無い区切りのトークンです。' : 'A dashed outline marks a token whose span is not a token in normal.',
+    isJa()
+      ? `normal との差: 境界 +${added} / −${removed}`
+      : `vs normal: ${added} ${added === 1 ? 'boundary' : 'boundaries'} added, ${removed} removed`,
+  legend: isJa()
+    ? '破線の枠は、normal には無い区切りのトークンです。'
+    : 'A dashed outline marks a token whose span is not a token in normal.',
 }))
 </script>
 

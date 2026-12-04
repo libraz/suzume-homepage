@@ -1,5 +1,5 @@
-import { computed } from 'vue'
 import { useData } from 'vitepress'
+import { computed } from 'vue'
 import en from '@/locales/en.json'
 import ja from '@/locales/ja.json'
 
@@ -7,7 +7,7 @@ type LocaleMessages = typeof en
 
 const messages: Record<string, LocaleMessages> = {
   en,
-  ja
+  ja,
 }
 
 export function useI18n() {
@@ -67,6 +67,6 @@ export function useI18n() {
     locale,
     t,
     isJa,
-    messages: currentMessages
+    messages: currentMessages,
   }
 }

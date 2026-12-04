@@ -1,8 +1,15 @@
 <script setup lang="ts">
+import {
+  type Morpheme,
+  Suzume,
+  SuzumeError,
+  type Tag,
+  type TagOptions,
+  type TagPosLabel,
+} from '@libraz/suzume'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { tagSampleTexts } from '@/data/demoSamples'
-import { Suzume, SuzumeError, type Morpheme, type Tag, type TagOptions, type TagPosLabel } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from '../tokens/TokenChip.vue'
 
@@ -42,9 +49,21 @@ const minLength = computed(() => parseCount(minLengthText.value))
 const maxTags = computed(() => parseCount(maxTagsText.value))
 
 // BEGIN explain
-type Reason = 'particle' | 'auxiliary' | 'formalNoun' | 'lowInfo' | 'pos' | 'posFilter' | 'basic' | 'minLength' | 'duplicate' | 'maxTags'
+type Reason =
+  | 'particle'
+  | 'auxiliary'
+  | 'formalNoun'
+  | 'lowInfo'
+  | 'pos'
+  | 'posFilter'
+  | 'basic'
+  | 'minLength'
+  | 'duplicate'
+  | 'maxTags'
 type Skipped = { morpheme: Morpheme; reason: Reason }
-type Rules = Required<Omit<TagOptions, 'posFilter'>> & { posFilter: readonly TagPosLabel[] }
+type Rules = Required<Omit<TagOptions, 'posFilter'>> & {
+  posFilter: readonly TagPosLabel[]
+}
 
 const TAGGABLE = new Set(['NOUN', 'PRON', 'VERB', 'ADJ', 'ADV', 'PARTICLE', 'AUX'])
 
@@ -56,7 +75,8 @@ function filterReason(m: Morpheme, r: Rules): Reason | null {
   if (m.isFormalNoun && r.excludeFormalNouns) return 'formalNoun'
   if (m.isLowInfo && r.excludeLowInfo) return 'lowInfo'
   if (!TAGGABLE.has(m.pos)) return 'pos'
-  if (r.posFilter.length > 0 && !named(m.pos === 'PRON' ? 'NOUN' : (m.pos as TagPosLabel))) return 'posFilter'
+  if (r.posFilter.length > 0 && !named(m.pos === 'PRON' ? 'NOUN' : (m.pos as TagPosLabel)))
+    return 'posFilter'
   if (r.excludeBasic && /^[ぁ-ゟ]+$/.test(m.baseForm)) return 'basic'
   if ([...(r.useBaseForm ? m.baseForm : m.surface)].length < r.minLength) return 'minLength'
   return null
@@ -120,17 +140,34 @@ function analyze() {
   } catch (e) {
     tags.value = []
     skipped.value = []
-    error.value = e instanceof SuzumeError ? e.message : isJa() ? 'タグの生成に失敗しました。' : 'Tag generation failed.'
+    error.value =
+      e instanceof SuzumeError
+        ? e.message
+        : isJa()
+          ? 'タグの生成に失敗しました。'
+          : 'Tag generation failed.'
   }
 }
 
 watch(
-  [input, posFilter, excludeBasic, useBaseForm, excludeParticles, excludeAuxiliaries, excludeFormalNouns, excludeLowInfo, removeDuplicates, minLengthText, maxTagsText],
+  [
+    input,
+    posFilter,
+    excludeBasic,
+    useBaseForm,
+    excludeParticles,
+    excludeAuxiliaries,
+    excludeFormalNouns,
+    excludeLowInfo,
+    removeDuplicates,
+    minLengthText,
+    maxTagsText,
+  ],
   () => {
     clearTimeout(debounce)
     debounce = setTimeout(analyze, 120)
   },
-  { deep: true },
+  { deep: true }
 )
 
 onMounted(async () => {
@@ -182,17 +219,33 @@ const label = computed(() => ({
   samples: isJa() ? 'サンプル' : 'Samples',
   sample: (n: number) => (isJa() ? `サンプル ${n}` : `Sample ${n}`),
   input: isJa() ? '入力' : 'Input',
-  posFilter: isJa() ? '品詞（posFilter）。未選択なら全品詞' : 'posFilter. None selected keeps every part of speech',
-  excludeBasic: isJa() ? '原形がひらがなのみの語を除く（excludeBasic）' : 'Drop hiragana-only base forms (excludeBasic)',
+  posFilter: isJa()
+    ? '品詞（posFilter）。未選択なら全品詞'
+    : 'posFilter. None selected keeps every part of speech',
+  excludeBasic: isJa()
+    ? '原形がひらがなのみの語を除く（excludeBasic）'
+    : 'Drop hiragana-only base forms (excludeBasic)',
   useBaseForm: isJa() ? '原形を使う（useBaseForm）' : 'Use base form (useBaseForm)',
-  excludeParticles: isJa() ? '助詞を除く（excludeParticles）' : 'Exclude particles (excludeParticles)',
-  excludeAuxiliaries: isJa() ? '助動詞を除く（excludeAuxiliaries）' : 'Exclude auxiliaries (excludeAuxiliaries)',
-  excludeFormalNouns: isJa() ? '形式名詞を除く（excludeFormalNouns）' : 'Exclude formal nouns (excludeFormalNouns)',
-  excludeLowInfo: isJa() ? '情報量の低い語を除く（excludeLowInfo）' : 'Exclude low-information words (excludeLowInfo)',
-  removeDuplicates: isJa() ? '重複を除く（removeDuplicates）' : 'Remove duplicates (removeDuplicates)',
+  excludeParticles: isJa()
+    ? '助詞を除く（excludeParticles）'
+    : 'Exclude particles (excludeParticles)',
+  excludeAuxiliaries: isJa()
+    ? '助動詞を除く（excludeAuxiliaries）'
+    : 'Exclude auxiliaries (excludeAuxiliaries)',
+  excludeFormalNouns: isJa()
+    ? '形式名詞を除く（excludeFormalNouns）'
+    : 'Exclude formal nouns (excludeFormalNouns)',
+  excludeLowInfo: isJa()
+    ? '情報量の低い語を除く（excludeLowInfo）'
+    : 'Exclude low-information words (excludeLowInfo)',
+  removeDuplicates: isJa()
+    ? '重複を除く（removeDuplicates）'
+    : 'Remove duplicates (removeDuplicates)',
   minLength: isJa() ? '最小の長さ（minLength）' : 'Minimum length (minLength)',
   maxTags: isJa() ? '最大件数（maxTags、0 は無制限）' : 'Maximum tags (maxTags, 0 is unlimited)',
-  badCount: isJa() ? '0 から 4294967295 の整数を入力してください。' : 'Enter an integer from 0 to 4294967295.',
+  badCount: isJa()
+    ? '0 から 4294967295 の整数を入力してください。'
+    : 'Enter an integer from 0 to 4294967295.',
   loading: isJa() ? 'WASM を読み込み中...' : 'Loading WASM...',
   tags: isJa() ? 'タグ' : 'Tags',
   none: isJa() ? 'タグはありません。' : 'No tags.',

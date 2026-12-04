@@ -23,7 +23,8 @@ const m = computed(() =>
         latticeH: 'ラティス',
         latticeD: 'すべての候補が競合',
         viterbiD: '最小コストの経路が残る',
-        caption: 'パターンの候補は辞書の検索に失敗したときだけでなく、辞書の候補と並んで常に生成されます。表の例はどれも未知語としてトークン化されたものです。',
+        caption:
+          'パターンの候補は辞書の検索に失敗したときだけでなく、辞書の候補と並んで常に生成されます。表の例はどれも未知語としてトークン化されたものです。',
       }
     : {
         head: 'Patterns propose candidates; scoring decides',
@@ -36,7 +37,8 @@ const m = computed(() =>
         latticeH: 'Lattice',
         latticeD: 'all candidates compete',
         viterbiD: 'lowest-cost path wins',
-        caption: 'Pattern candidates are generated next to dictionary candidates, not only when the lookup fails. Every example in the table is tokenized as an unknown word.',
+        caption:
+          'Pattern candidates are generated next to dictionary candidates, not only when the lookup fails. Every example in the table is tokenized as an unknown word.',
       }
 )
 </script>

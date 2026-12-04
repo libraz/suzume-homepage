@@ -11,19 +11,21 @@ const comparisonLink = computed(() =>
 
 // The table deliberately carries no speed or accuracy row: both depend on the
 // input and belong with their measurement conditions rather than in a cell.
-const performanceLink = computed(() =>
-  isJa() ? '/ja/docs/performance' : '/docs/performance'
-)
+const performanceLink = computed(() => (isJa() ? '/ja/docs/performance' : '/docs/performance'))
 
 // Ordered by what the application has to ship: the platform built-in, then
 // lightweight segmenters, then Suzume, then the dictionary-based analyzers.
 // Columns other than the platform API and MeCab are categories, not products.
 const tools = computed(() => [
   { key: 'intl', name: 'Intl.Segmenter', tag: 'comparison.builtIn' },
-  { key: 'segmenters', name: t('comparison.segmenters'), tag: 'comparison.noDict' },
+  {
+    key: 'segmenters',
+    name: t('comparison.segmenters'),
+    tag: 'comparison.noDict',
+  },
   { key: 'suzume', name: 'Suzume' },
   { key: 'jsAnalyzers', name: t('comparison.jsAnalyzers') },
-  { key: 'mecab', name: 'MeCab', tag: 'comparison.fullDict' }
+  { key: 'mecab', name: 'MeCab', tag: 'comparison.fullDict' },
 ])
 
 const suzumeIndex = computed(() => tools.value.findIndex((tool) => tool.key === 'suzume'))
@@ -31,7 +33,7 @@ const suzumeIndex = computed(() => tools.value.findIndex((tool) => tool.key === 
 const features = computed(() => [
   {
     name: t('comparison.browserRun'),
-    values: ['yes', 'yes', 'yes', 'partial', 'no']
+    values: ['yes', 'yes', 'yes', 'partial', 'no'],
   },
   {
     name: t('comparison.dictionary'),
@@ -40,8 +42,8 @@ const features = computed(() => [
       t('comparison.notRequired'),
       t('comparison.bundled'),
       t('comparison.required'),
-      t('comparison.required')
-    ]
+      t('comparison.required'),
+    ],
   },
   {
     name: t('comparison.bundleSize'),
@@ -50,29 +52,29 @@ const features = computed(() => [
       t('comparison.small'),
       isJa() ? `${WASM_GZIP_SIZE}（WASM）` : `${WASM_GZIP_SIZE} WASM`,
       t('comparison.largeDict'),
-      t('comparison.na')
-    ]
+      t('comparison.na'),
+    ],
   },
   {
     name: t('comparison.posInfo'),
-    values: ['no', 'no', 'yes', 'yes', 'yes']
+    values: ['no', 'no', 'yes', 'yes', 'yes'],
   },
   {
     name: t('comparison.lemma'),
-    values: ['no', 'no', 'yes', 'yes', 'yes']
+    values: ['no', 'no', 'yes', 'yes', 'yes'],
   },
   {
     name: t('comparison.compound'),
-    values: ['no', 'no', 'partial', 'yes', 'yes']
+    values: ['no', 'no', 'partial', 'yes', 'yes'],
   },
   {
     name: t('comparison.customDict'),
-    values: ['no', 'no', 'yes', 'yes', 'yes']
+    values: ['no', 'no', 'yes', 'yes', 'yes'],
   },
   {
     name: t('comparison.unknownWords'),
-    values: ['partial', 'partial', 'yes', 'partial', 'partial']
-  }
+    values: ['partial', 'partial', 'yes', 'partial', 'partial'],
+  },
 ])
 
 function getCellClass(value: string) {

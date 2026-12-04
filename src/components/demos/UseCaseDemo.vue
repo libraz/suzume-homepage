@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { type Morpheme, Suzume, type Tag } from '@libraz/suzume'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { analysisSampleTexts, baseFormSampleTexts, tagSampleTexts } from '@/data/demoSamples'
-import { Suzume, type Morpheme, type Tag } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from '../tokens/TokenChip.vue'
 import { posCategory } from '../tokens/tokenOrigin'
@@ -13,50 +13,50 @@ const { t, isJa } = useI18n()
 const tagExamples = computed(() => [
   {
     label: t('useCase.tagExamples.sns'),
-    text: tagSampleTexts[0]
+    text: tagSampleTexts[0],
   },
   {
     label: t('useCase.tagExamples.tech'),
-    text: tagSampleTexts[1]
-  }
+    text: tagSampleTexts[1],
+  },
 ])
 
 const baseExamples = computed(() => [
   {
     label: t('useCase.baseExamples.verb'),
-    text: baseFormSampleTexts[0]
+    text: baseFormSampleTexts[0],
   },
   {
     label: t('useCase.baseExamples.adjective'),
-    text: baseFormSampleTexts[1]
+    text: baseFormSampleTexts[1],
   },
   {
     label: t('useCase.baseExamples.colloquial'),
-    text: baseFormSampleTexts[2]
-  }
+    text: baseFormSampleTexts[2],
+  },
 ])
 
 const analyzeExamples = computed(() => [
   {
     label: t('useCase.analyzeExamples.everyday'),
-    text: analysisSampleTexts[0]
+    text: analysisSampleTexts[0],
   },
   {
     label: t('useCase.analyzeExamples.colloquial'),
-    text: analysisSampleTexts[1]
+    text: analysisSampleTexts[1],
   },
   {
     label: t('useCase.analyzeExamples.dialect'),
-    text: analysisSampleTexts[2]
+    text: analysisSampleTexts[2],
   },
   {
     label: t('useCase.analyzeExamples.classical'),
-    text: analysisSampleTexts[3]
+    text: analysisSampleTexts[3],
   },
   {
     label: t('useCase.analyzeExamples.ambiguous'),
-    text: analysisSampleTexts[4]
-  }
+    text: analysisSampleTexts[4],
+  },
 ])
 
 const activeTab = ref<'tag' | 'base' | 'analyze'>('analyze')
@@ -68,14 +68,14 @@ const copiedTags = ref(false)
 const excludeBasic = ref(false)
 
 // Results (computed from watch)
-const extractedTags = ref<Tag[]>([])
+const extractedTags = ref<readonly Tag[]>([])
 const baseFormResults = ref<{ surface: string; baseForm: string; posJa: string; pos: string }[]>([])
 const tabs = computed(() => [
   { key: 'analyze' as const, label: t('useCase.analyzeTab') },
   { key: 'tag' as const, label: t('useCase.tagGen') },
   { key: 'base' as const, label: t('useCase.baseFormTab') },
 ])
-const analyzedMorphemes = ref<Morpheme[]>([])
+const analyzedMorphemes = ref<readonly Morpheme[]>([])
 
 let suzume: Suzume | null = null
 
@@ -88,7 +88,7 @@ function analyzeForTags(text: string) {
 
   extractedTags.value = suzume.generateTags(text, {
     excludeBasic: excludeBasic.value,
-    maxTags: 12
+    maxTags: 12,
   })
 }
 
@@ -100,16 +100,16 @@ function analyzeForBaseForm(text: string) {
 
   const morphemes = suzume.analyze(text)
   baseFormResults.value = morphemes
-    .filter(m => {
+    .filter((m) => {
       const pos = m.pos.toLowerCase()
       return pos === 'verb' || pos === 'adjective' || pos === 'adj'
     })
-    .filter(m => m.surface !== m.baseForm)
-    .map(m => ({
+    .filter((m) => m.surface !== m.baseForm)
+    .map((m) => ({
       surface: m.surface,
       baseForm: m.baseForm,
       posJa: m.posJa,
-      pos: m.pos
+      pos: m.pos,
     }))
 }
 
@@ -152,7 +152,7 @@ onUnmounted(() => {
 })
 
 async function copyTags() {
-  const tagText = extractedTags.value.map(t => `#${t.tag}`).join(' ')
+  const tagText = extractedTags.value.map((t) => `#${t.tag}`).join(' ')
   await navigator.clipboard.writeText(tagText)
   copiedTags.value = true
   setTimeout(() => {
@@ -171,7 +171,6 @@ function setBaseExample(text: string) {
 function setAnalyzeExample(text: string) {
   analyzeInput.value = text
 }
-
 </script>
 
 <template>

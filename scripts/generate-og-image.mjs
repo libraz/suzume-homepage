@@ -1,8 +1,8 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Resvg } from '@resvg/resvg-js'
 import opentype from 'opentype.js'
-import { readFileSync, writeFileSync } from 'fs'
-import { fileURLToPath } from 'url'
-import { dirname, join } from 'path'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const publicDir = join(__dirname, '..', 'src', 'public')
@@ -32,7 +32,7 @@ const finalPath = font.getPath(text, offsetX, offsetY, fontSize)
 const pathData = finalPath.toPathData(2)
 
 // Read original SVG
-let svgContent = readFileSync(join(publicDir, 'og-image.svg'), 'utf-8')
+const svgContent = readFileSync(join(publicDir, 'og-image.svg'), 'utf-8')
 
 // Replace text element with path element
 const textElementRegex = /<text[^>]*font-family="Architects Daughter"[^>]*>Suzume<\/text>/

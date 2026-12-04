@@ -1,7 +1,7 @@
-import { defineConfig, type HeadConfig } from 'vitepress'
 import { fileURLToPath, URL } from 'node:url'
-import { generateLlmsTxt, llmsDevPlugin, type LlmsLocale } from './llms'
-import { WASM_GZIP_SIZE, SUZUME_VERSION } from '../src/wasm/metadata'
+import { defineConfig, type HeadConfig } from 'vitepress'
+import { SUZUME_VERSION, WASM_GZIP_SIZE } from '../src/wasm/metadata'
+import { generateLlmsTxt, type LlmsLocale, llmsDevPlugin } from './llms'
 
 const siteUrl = 'https://suzume.libraz.net'
 const githubUrl = 'https://github.com/libraz/suzume'
@@ -15,12 +15,12 @@ type Locale = 'en' | 'ja'
 const SEO: Record<Locale, { title: string; description: string }> = {
   en: {
     title: 'Suzume: Japanese Tokenizer in WebAssembly for the Browser',
-    description: `Split Japanese text into words with part-of-speech tags and base forms in the browser. The WebAssembly tokenizer is under ${sizeLabelText} gzipped and needs no server.`
+    description: `Split Japanese text into words with part-of-speech tags and base forms in the browser. The WebAssembly tokenizer is under ${sizeLabelText} gzipped and needs no server.`,
   },
   ja: {
     title: 'Suzume - ブラウザで動く日本語トークナイザー',
-    description: `ブラウザで日本語を単語に分割し、品詞と原形を付けるトークナイザーです。形態素解析サーバーも大きな辞書のダウンロードも要らず、WASM バイナリは gzip 後 ${sizeLabelText} 以下。Python・Go・C++ にも対応します。`
-  }
+    description: `ブラウザで日本語を単語に分割し、品詞と原形を付けるトークナイザーです。形態素解析サーバーも大きな辞書のダウンロードも要らず、WASM バイナリは gzip 後 ${sizeLabelText} 以下。Python・Go・C++ にも対応します。`,
+  },
 }
 
 const softwareApplicationJsonLd = (lang: Locale) => ({
@@ -33,7 +33,7 @@ const softwareApplicationJsonLd = (lang: Locale) => ({
   offers: {
     '@type': 'Offer',
     price: '0',
-    priceCurrency: 'USD'
+    priceCurrency: 'USD',
   },
   description: SEO[lang].description,
   url: lang === 'ja' ? `${siteUrl}/ja/` : `${siteUrl}/`,
@@ -41,9 +41,9 @@ const softwareApplicationJsonLd = (lang: Locale) => ({
   softwareVersion: SUZUME_VERSION,
   author: {
     '@type': 'Person',
-    name: 'libraz'
+    name: 'libraz',
   },
-  license: 'https://opensource.org/licenses/Apache-2.0'
+  license: 'https://opensource.org/licenses/Apache-2.0',
 })
 
 const OG_LOCALE: Record<Locale, string> = { en: 'en_US', ja: 'ja_JP' }
@@ -54,8 +54,7 @@ function routeOf(relativePath: string): string {
   return `/${clean}`.replace(/\/{2,}/g, '/')
 }
 
-const localeOf = (relativePath: string): Locale =>
-  relativePath.startsWith('ja/') ? 'ja' : 'en'
+const localeOf = (relativePath: string): Locale => (relativePath.startsWith('ja/') ? 'ja' : 'en')
 
 /** The same page in the other language. */
 function alternateRoute(relativePath: string): string {
@@ -74,7 +73,11 @@ const docsNav = [
       { slug: 'getting-started', en: 'Getting Started', ja: 'はじめに' },
       { slug: 'installation', en: 'Installation', ja: 'インストール' },
       { slug: 'user-dictionary', en: 'User Dictionary', ja: 'ユーザー辞書' },
-      { slug: 'migrating-to-0.10', en: 'Migrating to 0.10', ja: '0.10 への移行' },
+      {
+        slug: 'migrating-to-0.10',
+        en: 'Migrating to 0.10',
+        ja: '0.10 への移行',
+      },
     ],
   },
   {
@@ -82,7 +85,11 @@ const docsNav = [
     ja: 'コンセプト',
     items: [
       { slug: 'how-it-works', en: 'How It Works', ja: '仕組み' },
-      { slug: 'analysis-modes', en: 'Modes, Offsets, and Normalization', ja: '解析モード・オフセット・正規化' },
+      {
+        slug: 'analysis-modes',
+        en: 'Modes, Offsets, and Normalization',
+        ja: '解析モード・オフセット・正規化',
+      },
       { slug: 'glossary', en: 'Glossary', ja: '用語集' },
       { slug: 'performance', en: 'Speed and Accuracy', ja: '速度と精度' },
     ],
@@ -104,11 +111,23 @@ const docsNav = [
     en: 'MeCab Comparison',
     ja: 'MeCab との比較',
     items: [
-      { slug: 'mecab-comparison', en: 'Differences from MeCab', ja: 'MeCab との違い' },
-      { slug: 'mecab-compounds', en: 'Compounds, Quantities, and Names', ja: '複合語・数量・名前' },
+      {
+        slug: 'mecab-comparison',
+        en: 'Differences from MeCab',
+        ja: 'MeCab との違い',
+      },
+      {
+        slug: 'mecab-compounds',
+        en: 'Compounds, Quantities, and Names',
+        ja: '複合語・数量・名前',
+      },
       { slug: 'mecab-grammar', en: 'Verbs and Grammar', ja: '動詞・文法表現' },
       { slug: 'mecab-text', en: 'Text and Notation', ja: '表記・技術テキスト' },
-      { slug: 'pos-differences', en: 'POS Classification', ja: '品詞分類の違い' },
+      {
+        slug: 'pos-differences',
+        en: 'POS Classification',
+        ja: '品詞分類の違い',
+      },
     ],
   },
   {
@@ -125,7 +144,10 @@ function sidebarFor(lang: 'en' | 'ja') {
   const prefix = lang === 'ja' ? '/ja/docs/' : '/docs/'
   return docsNav.map((group) => ({
     text: group[lang],
-    items: group.items.map((item) => ({ text: item[lang], link: prefix + item.slug })),
+    items: group.items.map((item) => ({
+      text: item[lang],
+      link: prefix + item.slug,
+    })),
   }))
 }
 
@@ -146,10 +168,10 @@ const LLMS_LOCALES: LlmsLocale[] = [
         {
           text: '日本語版インデックス',
           link: '/ja/llms.txt',
-          description: 'The same index in Japanese, covering the /ja/ documentation.'
-        }
-      ]
-    }
+          description: 'The same index in Japanese, covering the /ja/ documentation.',
+        },
+      ],
+    },
   },
   {
     key: 'ja',
@@ -166,11 +188,11 @@ const LLMS_LOCALES: LlmsLocale[] = [
         {
           text: 'English index',
           link: '/llms.txt',
-          description: '英語ドキュメントを対象とした同じ構成のインデックス。'
-        }
-      ]
-    }
-  }
+          description: '英語ドキュメントを対象とした同じ構成のインデックス。',
+        },
+      ],
+    },
+  },
 ]
 
 export default defineConfig({
@@ -186,7 +208,7 @@ export default defineConfig({
   cleanUrls: true,
 
   sitemap: {
-    hostname: siteUrl
+    hostname: siteUrl,
   },
 
   buildEnd(siteConfig) {
@@ -196,7 +218,7 @@ export default defineConfig({
       outDir: siteConfig.outDir,
       cleanUrls: siteConfig.cleanUrls,
       site: siteConfig.site,
-      locales: LLMS_LOCALES
+      locales: LLMS_LOCALES,
     })
   },
 
@@ -209,7 +231,13 @@ export default defineConfig({
     ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
-    ['link', { href: 'https://fonts.googleapis.com/css2?family=Architects+Daughter&family=IBM+Plex+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@600;700&display=swap', rel: 'stylesheet' }],
+    [
+      'link',
+      {
+        href: 'https://fonts.googleapis.com/css2?family=Architects+Daughter&family=IBM+Plex+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@600;700&display=swap',
+        rel: 'stylesheet',
+      },
+    ],
 
     // OGP — shared across pages and languages
     ['meta', { property: 'og:site_name', content: 'Suzume' }],
@@ -242,9 +270,22 @@ export default defineConfig({
       ['meta', { name: 'twitter:description', content: description }],
       ['link', { rel: 'alternate', hreflang: lang, href: url }],
       ['link', { rel: 'alternate', hreflang: altLang, href: altUrl }],
-      ['link', { rel: 'alternate', hreflang: 'x-default', href: `${siteUrl}${routeOf(pageData.relativePath.replace(/^ja\//, ''))}` }],
+      [
+        'link',
+        {
+          rel: 'alternate',
+          hreflang: 'x-default',
+          href: `${siteUrl}${routeOf(pageData.relativePath.replace(/^ja\//, ''))}`,
+        },
+      ],
       ...(isHome
-        ? [['script', { type: 'application/ld+json' }, JSON.stringify(softwareApplicationJsonLd(lang))] as HeadConfig]
+        ? [
+            [
+              'script',
+              { type: 'application/ld+json' },
+              JSON.stringify(softwareApplicationJsonLd(lang)),
+            ] as HeadConfig,
+          ]
         : []),
     ]
   },
@@ -263,29 +304,27 @@ export default defineConfig({
         siteTitle: 'Suzume',
         nav: [
           { text: 'ドキュメント', link: '/ja/docs/getting-started' },
-          { text: 'GitHub', link: githubUrl }
+          { text: 'GitHub', link: githubUrl },
         ],
         sidebar: {
-          '/ja/docs/': sidebarFor('ja')
-        }
-      }
-    }
+          '/ja/docs/': sidebarFor('ja'),
+        },
+      },
+    },
   },
 
   themeConfig: {
     siteTitle: 'Suzume',
     nav: [
       { text: 'Docs', link: '/docs/getting-started' },
-      { text: 'GitHub', link: githubUrl }
+      { text: 'GitHub', link: githubUrl },
     ],
 
     sidebar: {
-      '/docs/': sidebarFor('en')
+      '/docs/': sidebarFor('en'),
     },
 
-    socialLinks: [
-      { icon: 'github', link: githubUrl }
-    ],
+    socialLinks: [{ icon: 'github', link: githubUrl }],
 
     // Local search; per-locale strings live under options.locales. The default
     // tokenizer splits on whitespace, which leaves Japanese text unsearchable,
@@ -299,7 +338,8 @@ export default defineConfig({
           options: {
             tokenize: (text: string) => {
               const tokens: string[] = []
-              const pattern = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆]+|[\p{Script=Latin}\p{N}_]+/gu
+              const pattern =
+                /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々〆]+|[\p{Script=Latin}\p{N}_]+/gu
               for (const match of text.toLowerCase().matchAll(pattern)) {
                 const chars = Array.from(match[0])
                 if (/^[\p{Script=Latin}\p{N}_]/u.test(match[0]) || chars.length < 2) {
@@ -311,14 +351,14 @@ export default defineConfig({
                 }
               }
               return tokens
-            }
+            },
           },
           searchOptions: {
             combineWith: 'AND',
             fuzzy: (term: string) => (/^[\x20-\x7e]+$/.test(term) ? 0.2 : false),
             // A one-character CJK query can only match bigrams by prefix.
-            prefix: (term: string) => /^[\x20-\x7e]+$/.test(term) || Array.from(term).length === 1
-          }
+            prefix: (term: string) => /^[\x20-\x7e]+$/.test(term) || Array.from(term).length === 1,
+          },
         },
         locales: {
           root: {
@@ -327,27 +367,39 @@ export default defineConfig({
               modal: {
                 noResultsText: 'No results for',
                 resetButtonTitle: 'Reset search',
-                footer: { selectText: 'to select', navigateText: 'to navigate', closeText: 'to close' }
-              }
-            }
+                footer: {
+                  selectText: 'to select',
+                  navigateText: 'to navigate',
+                  closeText: 'to close',
+                },
+              },
+            },
           },
           ja: {
             translations: {
-              button: { buttonText: '検索', buttonAriaLabel: 'ドキュメント内検索' },
+              button: {
+                buttonText: '検索',
+                buttonAriaLabel: 'ドキュメント内検索',
+              },
               modal: {
                 noResultsText: '一致する結果がありません',
                 resetButtonTitle: '検索をリセット',
-                footer: { selectText: '選択', navigateText: '移動', closeText: '閉じる' }
-              }
-            }
-          }
-        }
-      }
+                footer: {
+                  selectText: '選択',
+                  navigateText: '移動',
+                  closeText: '閉じる',
+                },
+              },
+            },
+          },
+        },
+      },
     },
 
     footer: {
-      message: 'a personal project by <a href="https://libraz.net" target="_blank" rel="noopener">libraz</a>'
-    }
+      message:
+        'a personal project by <a href="https://libraz.net" target="_blank" rel="noopener">libraz</a>',
+    },
   },
 
   transformPageData(pageData) {
@@ -358,10 +410,7 @@ export default defineConfig({
       for (const [key, child] of Object.entries(value)) {
         if (typeof child === 'string') {
           const values = value as Record<string, unknown>
-          values[key] = child.replaceAll(
-            '__WASM_GZIP_SIZE__',
-            sizeLabelText
-          )
+          values[key] = child.replaceAll('__WASM_GZIP_SIZE__', sizeLabelText)
         } else {
           injectWasmSize(child)
         }
@@ -377,8 +426,8 @@ export default defineConfig({
   markdown: {
     theme: {
       light: 'github-light',
-      dark: 'github-dark'
-    }
+      dark: 'github-dark',
+    },
   },
 
   vite: {
@@ -386,17 +435,17 @@ export default defineConfig({
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('../src', import.meta.url)),
-        '@theme': fileURLToPath(new URL('./theme', import.meta.url))
-      }
+        '@theme': fileURLToPath(new URL('./theme', import.meta.url)),
+      },
     },
     optimizeDeps: {
-      exclude: ['@libraz/suzume']
+      exclude: ['@libraz/suzume'],
     },
     build: {
-      target: 'esnext'
+      target: 'esnext',
     },
     ssr: {
-      noExternal: ['@libraz/suzume']
-    }
-  }
+      noExternal: ['@libraz/suzume'],
+    },
+  },
 })

@@ -27,7 +27,8 @@ const m = computed(() =>
         postA: '原形と活用形を確定',
         postB: '数値と、モードに応じて複合語を結合',
         outH: 'トークン列',
-        caption: '辞書にない語はパターンの候補から入り、ほかの候補と同じラティスで競います。URL や数値は事前分割でトークンになり、後処理で再び合流します。',
+        caption:
+          '辞書にない語はパターンの候補から入り、ほかの候補と同じラティスで競います。URL や数値は事前分割でトークンになり、後処理で再び合流します。',
       }
     : {
         head: 'Normalization comes first; base forms are fixed after selection',
@@ -50,7 +51,8 @@ const m = computed(() =>
         postA: 'base forms and conjugation forms',
         postB: 'merges numbers; compounds by mode',
         outH: 'Tokens',
-        caption: 'A word no dictionary lists enters through the pattern branch and competes in the same lattice as every other candidate. URLs and numbers become tokens at pre-tokenization and rejoin the stream before post-processing.',
+        caption:
+          'A word no dictionary lists enters through the pattern branch and competes in the same lattice as every other candidate. URLs and numbers become tokens at pre-tokenization and rejoin the stream before post-processing.',
       }
 )
 </script>

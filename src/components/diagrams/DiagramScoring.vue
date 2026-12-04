@@ -22,14 +22,18 @@ const m = computed(() =>
         band: '接続コスト ＝ 次の合計',
         terms: [
           { h: '品詞の組', d: '13 × 13 の粗い品詞表' },
-          { h: '拡張品詞の組', d: '係助詞「は」・格助詞「が」などの細かい分類' },
+          {
+            h: '拡張品詞の組',
+            d: '係助詞「は」・格助詞「が」などの細かい分類',
+          },
           { h: '語彙規則', d: '特定の表層形や原形に結びついた補正' },
         ],
         excerpt: '品詞表の抜粋',
         bonus: 'ボーナス',
         viterbiA: '単語コストと接続コストを合計し',
         viterbiB: '文全体で最小の経路を残す',
-        caption: '3 項はどれもコンパクトなコードとして WASM の中で計算されます。負の値は接続を後押しするボーナスで、隣接する組だけでなく文全体の合計が経路を決めます。',
+        caption:
+          '3 項はどれもコンパクトなコードとして WASM の中で計算されます。負の値は接続を後押しするボーナスで、隣接する組だけでなく文全体の合計が経路を決めます。',
       }
     : {
         head: 'Connection costs come from rules, not a shipped matrix',
@@ -37,14 +41,21 @@ const m = computed(() =>
         band: 'Connection cost = sum of',
         terms: [
           { h: 'POS pair', d: '13 × 13 table of coarse classes' },
-          { h: 'Extended-POS pair', d: 'fine classes, such as topic は and case が' },
-          { h: 'Lexical rules', d: 'adjustments keyed on specific surfaces or base forms' },
+          {
+            h: 'Extended-POS pair',
+            d: 'fine classes, such as topic は and case が',
+          },
+          {
+            h: 'Lexical rules',
+            d: 'adjustments keyed on specific surfaces or base forms',
+          },
         ],
         excerpt: 'POS table excerpt',
         bonus: 'bonus',
         viterbiA: 'Adds word and connection costs',
         viterbiB: 'and keeps the cheapest full path',
-        caption: 'All three terms are computed by compact code inside the WASM module. Negative values are bonuses, and the total over the whole sentence, not any single pair, picks the path.',
+        caption:
+          'All three terms are computed by compact code inside the WASM module. Negative values are bonuses, and the total over the whole sentence, not any single pair, picks the path.',
       }
 )
 </script>

@@ -13,7 +13,13 @@ type RuntimeKey = 'js' | 'python' | 'go' | 'cpp'
 
 // One install line and one minimal program per runtime. Every snippet is
 // padded to the same line count by the box height, so switching never resizes.
-const installs: { key: RuntimeKey; label: string; command: string; guide: string; snippet: string }[] = [
+const installs: {
+  key: RuntimeKey
+  label: string
+  command: string
+  guide: string
+  snippet: string
+}[] = [
   {
     key: 'js',
     label: 'JavaScript',

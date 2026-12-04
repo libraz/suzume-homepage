@@ -16,7 +16,15 @@ const ROW_Y = [64, 160, 256]
 const H = 72
 const chars = [...'東京に行く']
 
-type Node = { id: string; s: number; e: number; row: number; origin: 'dict' | 'unk'; cost: string; on?: boolean }
+type Node = {
+  id: string
+  s: number
+  e: number
+  row: number
+  origin: 'dict' | 'unk'
+  cost: string
+  on?: boolean
+}
 const nodes: Node[] = [
   { id: 'tokyo', s: 0, e: 2, row: 0, origin: 'unk', cost: '1', on: true },
   { id: 'to', s: 0, e: 1, row: 1, origin: 'unk', cost: '1.4' },
@@ -39,7 +47,11 @@ const byId = (id: string) => nodes.find((n) => n.id === id)!
 
 type Edge = { x1: number; y1: number; x2: number; y2: number; on: boolean }
 const link = (a: { x: number; y: number }, b: { x: number; y: number }, on: boolean): Edge => ({
-  x1: a.x, y1: a.y, x2: b.x, y2: b.y, on,
+  x1: a.x,
+  y1: a.y,
+  x2: b.x,
+  y2: b.y,
+  on,
 })
 const out = (n: Node) => ({ x: right(n), y: cy(n) })
 const into = (n: Node) => ({ x: left(n), y: cy(n) })
@@ -47,13 +59,20 @@ const bosOut = { x: bos.x + bos.w, y: bos.y + 16 }
 const eosIn = { x: eos.x, y: eos.y + 16 }
 
 const pairs: [string, string][] = [
-  ['to', 'kyo'], ['tokyo', 'ni'], ['kyo', 'ni'],
-  ['ni', 'ikuD'], ['ni', 'ikuU'], ['ni', 'iku1'], ['iku1', 'ku'],
+  ['to', 'kyo'],
+  ['tokyo', 'ni'],
+  ['kyo', 'ni'],
+  ['ni', 'ikuD'],
+  ['ni', 'ikuU'],
+  ['ni', 'iku1'],
+  ['iku1', 'ku'],
 ]
 const edges: Edge[] = [
   link(bosOut, into(byId('tokyo')), true),
   link(bosOut, into(byId('to')), false),
-  ...pairs.map(([a, b]) => link(out(byId(a)), into(byId(b)), a === 'tokyo' || (a === 'ni' && b === 'ikuD'))),
+  ...pairs.map(([a, b]) =>
+    link(out(byId(a)), into(byId(b)), a === 'tokyo' || (a === 'ni' && b === 'ikuD'))
+  ),
   link(out(byId('ikuD')), eosIn, true),
   link(out(byId('ikuU')), eosIn, false),
   link(out(byId('ku')), eosIn, false),

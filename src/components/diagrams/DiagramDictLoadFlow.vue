@@ -19,13 +19,21 @@ const m = computed(() =>
           { t: 'エントリごとに追加', d: '例: 表層が 255 バイト超' },
           { t: '入ったエントリは 1 件以上？', d: '展開後の件数' },
         ],
-        failParse: { t: '失敗し、何も入らない', d: '旧レイアウト、引用符の誤り、不正な UTF-8、不正な POS' },
+        failParse: {
+          t: '失敗し、何も入らない',
+          d: '旧レイアウト、引用符の誤り、不正な UTF-8、不正な POS',
+        },
         skipRow: { t: '行を飛ばして警告を記録' },
         skipEntry: { t: 'エントリを飛ばして警告を記録' },
         failNone: { t: '失敗' },
         ok: { t: '入った件数を返す', d: '警告は dictionaryWarnings' },
         keep: { t: '既存の辞書はそのまま', d: '成功しても失敗しても' },
-        edge: { error: 'エラー', short: '短い行', rejected: '拒否', none: '0 件' },
+        edge: {
+          error: 'エラー',
+          short: '短い行',
+          rejected: '拒否',
+          none: '0 件',
+        },
         caption:
           '失敗した読み込みは、有効な先頭部分も含めて何も入れません。警告は有効な行が 1 つでも入った場合にだけ残り、全行が飛ばされるか拒否されると読み込み自体が失敗します。どちらの場合も同じメッセージになります。',
       }
@@ -40,13 +48,24 @@ const m = computed(() =>
           { t: 'Install each entry', d: 'e.g. surface over 255 bytes' },
           { t: 'Any entry installed?', d: 'counted after expansion' },
         ],
-        failParse: { t: 'Load fails, nothing installed', d: 'removed layout, bad quoting, invalid UTF-8, bad POS' },
+        failParse: {
+          t: 'Load fails, nothing installed',
+          d: 'removed layout, bad quoting, invalid UTF-8, bad POS',
+        },
         skipRow: { t: 'Row skipped, warning recorded' },
         skipEntry: { t: 'Entry skipped, warning recorded' },
         failNone: { t: 'Load fails' },
         ok: { t: 'Returns the installed count', d: 'see dictionaryWarnings' },
-        keep: { t: 'Earlier dictionaries untouched', d: 'on success and on failure' },
-        edge: { error: 'error', short: 'short row', rejected: 'rejected', none: 'none' },
+        keep: {
+          t: 'Earlier dictionaries untouched',
+          d: 'on success and on failure',
+        },
+        edge: {
+          error: 'error',
+          short: 'short row',
+          rejected: 'rejected',
+          none: 'none',
+        },
         caption:
           'A failed load installs nothing, not even the valid prefix. Warnings survive only when at least one entry installs; if every row is skipped or every entry rejected, the load itself fails. Both cases report the same message.',
       }

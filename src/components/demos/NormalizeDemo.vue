@@ -1,24 +1,48 @@
 <script setup lang="ts">
+import { type AnalysisResult, Suzume, SuzumeError } from '@libraz/suzume'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
-import { Suzume, SuzumeError, type AnalysisResult } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from '../tokens/TokenChip.vue'
 
 const { isJa } = useI18n()
 
-type Flags = { preserveCase?: boolean; preserveVu?: boolean; preserveSymbols?: boolean }
+type Flags = {
+  preserveCase?: boolean
+  preserveVu?: boolean
+  preserveSymbols?: boolean
+}
 
 // Each sample is a row of the page's normalization tables; a sample that needs
 // an option off sets it when chosen.
 const samples = computed<{ label: string; text: string; flags?: Flags }[]>(() => [
-  { label: isJa() ? '全角・半角・𠮷' : 'Width and 𠮷', text: 'ＧｉｔＨｕｂでｶﾞｲﾄﾞ𠮷野家' },
-  { label: isJa() ? '半角の濁点' : 'Half-width voicing mark', text: 'ｶﾞｲﾄﾞを読む' },
-  { label: isJa() ? '結合濁点' : 'Combining voicing mark', text: 'カ\u3099を読む' },
-  { label: isJa() ? 'ゼロ幅スペース' : 'Zero-width space', text: '東京\u200Bタワー' },
+  {
+    label: isJa() ? '全角・半角・𠮷' : 'Width and 𠮷',
+    text: 'ＧｉｔＨｕｂでｶﾞｲﾄﾞ𠮷野家',
+  },
+  {
+    label: isJa() ? '半角の濁点' : 'Half-width voicing mark',
+    text: 'ｶﾞｲﾄﾞを読む',
+  },
+  {
+    label: isJa() ? '結合濁点' : 'Combining voicing mark',
+    text: 'カ\u3099を読む',
+  },
+  {
+    label: isJa() ? 'ゼロ幅スペース' : 'Zero-width space',
+    text: '東京\u200Bタワー',
+  },
   { label: isJa() ? '長音の連続' : 'Repeated ー', text: '長いーー音' },
-  { label: isJa() ? 'ヴ（preserveVu オフ）' : 'ヴ (preserveVu off)', text: 'ヴァイオリンを弾く', flags: { preserveVu: false } },
-  { label: isJa() ? '大文字（preserveCase オフ）' : 'Uppercase (preserveCase off)', text: 'ＧｉｔＨｕｂ', flags: { preserveCase: false } },
+  {
+    label: isJa() ? 'ヴ（preserveVu オフ）' : 'ヴ (preserveVu off)',
+    text: 'ヴァイオリンを弾く',
+    flags: { preserveVu: false },
+  },
+  {
+    label: isJa() ? '大文字（preserveCase オフ）' : 'Uppercase (preserveCase off)',
+    text: 'ＧｉｔＨｕｂ',
+    flags: { preserveCase: false },
+  },
 ])
 
 const input = ref(samples.value[0].text)
@@ -48,7 +72,8 @@ function analyze() {
     error.value = ''
   } catch (e) {
     result.value = null
-    error.value = e instanceof SuzumeError ? e.message : isJa() ? '解析に失敗しました。' : 'Analysis failed.'
+    error.value =
+      e instanceof SuzumeError ? e.message : isJa() ? '解析に失敗しました。' : 'Analysis failed.'
   }
 }
 
@@ -70,7 +95,12 @@ async function recreate() {
     suzume = next
     analyze()
   } catch (e) {
-    error.value = e instanceof SuzumeError ? e.message : isJa() ? 'Suzume WASM の読み込みに失敗しました。' : 'Failed to load Suzume WASM.'
+    error.value =
+      e instanceof SuzumeError
+        ? e.message
+        : isJa()
+          ? 'Suzume WASM の読み込みに失敗しました。'
+          : 'Failed to load Suzume WASM.'
   }
 }
 
@@ -78,7 +108,8 @@ function pick(sample: { text: string; flags?: Flags }) {
   input.value = sample.text
   if (sample.flags?.preserveCase !== undefined) preserveCase.value = sample.flags.preserveCase
   if (sample.flags?.preserveVu !== undefined) preserveVu.value = sample.flags.preserveVu
-  if (sample.flags?.preserveSymbols !== undefined) preserveSymbols.value = sample.flags.preserveSymbols
+  if (sample.flags?.preserveSymbols !== undefined)
+    preserveSymbols.value = sample.flags.preserveSymbols
 }
 
 watch(input, () => {
@@ -102,7 +133,9 @@ onUnmounted(() => {
   suzume = null
 })
 
-const aligned = computed(() => !!result.value && cpLength(result.value.normalizedText) === cpLength(input.value))
+const aligned = computed(
+  () => !!result.value && cpLength(result.value.normalizedText) === cpLength(input.value)
+)
 
 const label = computed(() => ({
   samples: isJa() ? 'サンプル' : 'Samples',
@@ -110,11 +143,15 @@ const label = computed(() => ({
   options: isJa() ? '正規化のオプション' : 'Normalization options',
   preserveCase: isJa() ? 'ASCII の大文字を保つ（preserveCase）' : 'Keep ASCII case (preserveCase)',
   preserveVu: isJa() ? 'ヴを保つ（preserveVu）' : 'Keep ヴ (preserveVu)',
-  preserveSymbols: isJa() ? '記号トークンを残す（preserveSymbols）' : 'Keep symbol tokens (preserveSymbols)',
+  preserveSymbols: isJa()
+    ? '記号トークンを残す（preserveSymbols）'
+    : 'Keep symbol tokens (preserveSymbols)',
   loading: isJa() ? 'WASM を読み込み中...' : 'Loading WASM...',
   normalized: isJa() ? '正規化後のテキスト' : 'Normalized text',
   counts: (a: number, b: number) =>
-    isJa() ? `入力 ${a} 文字 → 正規化後 ${b} 文字（コードポイント）` : `${a} code points in → ${b} out`,
+    isJa()
+      ? `入力 ${a} 文字 → 正規化後 ${b} 文字（コードポイント）`
+      : `${a} code points in → ${b} out`,
   aligned: isJa() ? '入力と位置が一致' : 'Offsets index the input',
   shifted: isJa() ? '入力と位置がずれる' : 'Offsets do not index the input',
   token: isJa() ? 'トークン' : 'Token',

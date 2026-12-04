@@ -17,7 +17,7 @@ const meta = {
   version,
   size: bytes.length,
   gzipSize: gzipSync(bytes).length,
-  md5: createHash('md5').update(bytes).digest('hex')
+  md5: createHash('md5').update(bytes).digest('hex'),
 }
 
 const out = new URL('../src/wasm/meta.json', import.meta.url)

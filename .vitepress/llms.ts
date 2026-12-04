@@ -110,11 +110,7 @@ function belongsToLocale(key: string, prefix: string, otherPrefixes: string[]): 
 }
 
 /** Flatten a locale's sidebar into groups, following the order the keys are declared in. */
-function sidebarGroups(
-  theme: ThemeConfigLike,
-  prefix: string,
-  otherPrefixes: string[]
-): NavNode[] {
+function sidebarGroups(theme: ThemeConfigLike, prefix: string, otherPrefixes: string[]): NavNode[] {
   const { sidebar } = theme
   if (!sidebar) return []
   if (Array.isArray(sidebar)) return sidebar
@@ -191,14 +187,7 @@ export function buildLlmsTxt(options: GenerateLlmsTxtOptions, locale: LlmsLocale
     })
   }
 
-  const sections: string[] = [
-    `# ${locale.title}`,
-    '',
-    `> ${locale.summary}`,
-    '',
-    locale.intro,
-    ''
-  ]
+  const sections: string[] = [`# ${locale.title}`, '', `> ${locale.summary}`, '', locale.intro, '']
 
   const groups = sidebarGroups(theme, locale.prefix, otherPrefixes)
   // The nav is an entry-point list, not part of the tree — it does not consume `seen`,
@@ -209,7 +198,7 @@ export function buildLlmsTxt(options: GenerateLlmsTxtOptions, locale: LlmsLocale
     dedupe([
       { text: locale.homeText, link: `${locale.prefix}/` },
       ...collectLeaves(theme.nav ?? []),
-      ...groups.filter((group) => !group.text).flatMap((group) => collectLeaves(group.items ?? []))
+      ...groups.filter((group) => !group.text).flatMap((group) => collectLeaves(group.items ?? [])),
     ])
   )
   if (overviewSection) sections.push(overviewSection, '')
@@ -253,12 +242,16 @@ type ResolvedSiteConfig = {
 
 /** The slice of a Vite dev server the middleware needs, kept structural to avoid a vite import. */
 type DevServerLike = {
-  config: { vitepress?: ResolvedSiteConfig }
+  // The index signature keeps a real ViteDevServer config assignable despite the optional key.
+  config: { vitepress?: ResolvedSiteConfig } & Record<string, unknown>
   middlewares: {
     use(
       handler: (
         req: { url?: string },
-        res: { setHeader(name: string, value: string): void; end(body: string): void },
+        res: {
+          setHeader(name: string, value: string): void
+          end(body: string): void
+        },
         next: () => void
       ) => void
     ): void
@@ -293,12 +286,12 @@ export function llmsDevPlugin(options: Pick<GenerateLlmsTxtOptions, 'siteUrl' | 
               outDir: siteConfig.outDir,
               cleanUrls: siteConfig.cleanUrls,
               site: siteConfig.site,
-              locales: options.locales
+              locales: options.locales,
             },
             locale
           )
         )
       })
-    }
+    },
   }
 }

@@ -17,15 +17,28 @@ const m = computed(() =>
         layerCol: 'レイヤー',
         skipCol: '生成時にスキップ',
         rows: [
-          { h: '組み込み辞書', sub: '助詞・助動詞・形式名詞など。ライブラリに内蔵', mono: false },
+          {
+            h: '組み込み辞書',
+            sub: '助詞・助動詞・形式名詞など。ライブラリに内蔵',
+            mono: false,
+          },
           { h: 'コア辞書', sub: '一般語彙。core.dic', mono: false },
-          { h: 'バンドル済みユーザー辞書', sub: 'Suzume に同梱した補助語彙。user.dic', mono: false },
-          { h: '呼び出し側で読み込んだ辞書', sub: 'loadUserDictionary · loadBinaryDictionary', mono: true },
+          {
+            h: 'バンドル済みユーザー辞書',
+            sub: 'Suzume に同梱した補助語彙。user.dic',
+            mono: false,
+          },
+          {
+            h: '呼び出し側で読み込んだ辞書',
+            sub: 'loadUserDictionary · loadBinaryDictionary',
+            mono: true,
+          },
         ],
         kept: '残る',
         removed: '削除',
         note: 'どのレイヤーの候補も同じラティスに入り、スコアリングが経路を選びます。',
-        caption: '消去で変わるのは L4 の行だけです。L2 と L3 を外せるのは、インスタンスを生成するときに限られます。',
+        caption:
+          '消去で変わるのは L4 の行だけです。L2 と L3 を外せるのは、インスタンスを生成するときに限られます。',
       }
     : {
         head: 'Clearing removes only what the caller loaded',
@@ -33,15 +46,32 @@ const m = computed(() =>
         layerCol: 'Layer',
         skipCol: 'Skip at creation',
         rows: [
-          { h: 'Built-in', sub: 'particles, auxiliaries, formal nouns; compiled in', mono: false },
-          { h: 'Core dictionary', sub: 'general vocabulary · core.dic', mono: false },
-          { h: 'Bundled user dictionary', sub: 'supplementary vocabulary · user.dic', mono: false },
-          { h: 'Caller-loaded dictionaries', sub: 'loadUserDictionary · loadBinaryDictionary', mono: true },
+          {
+            h: 'Built-in',
+            sub: 'particles, auxiliaries, formal nouns; compiled in',
+            mono: false,
+          },
+          {
+            h: 'Core dictionary',
+            sub: 'general vocabulary · core.dic',
+            mono: false,
+          },
+          {
+            h: 'Bundled user dictionary',
+            sub: 'supplementary vocabulary · user.dic',
+            mono: false,
+          },
+          {
+            h: 'Caller-loaded dictionaries',
+            sub: 'loadUserDictionary · loadBinaryDictionary',
+            mono: true,
+          },
         ],
         kept: 'kept',
         removed: 'removed',
         note: 'Every layer adds candidates to the same lattice; scoring picks the path.',
-        caption: 'Only the L4 row changes on clear. L2 and L3 can be left out only when the instance is created.',
+        caption:
+          'Only the L4 row changes on clear. L2 and L3 can be left out only when the instance is created.',
       }
 )
 </script>

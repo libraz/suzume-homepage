@@ -48,7 +48,15 @@ const m = computed(() =>
 )
 
 type Line = { text: string; cls: string }
-type Node = { x: number; y: number; w: number; box: string; title: string; titleCls: string; lines: Line[] }
+type Node = {
+  x: number
+  y: number
+  w: number
+  box: string
+  title: string
+  titleCls: string
+  lines: Line[]
+}
 
 const nodes = computed<Node[]>(() => [
   {

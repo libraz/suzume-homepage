@@ -17,7 +17,9 @@ function frontmatterField(markdown: string, key: string): string | undefined {
 }
 
 function pages(dir: string): string[] {
-  return readdirSync(dir).filter((name) => name.endsWith('.md')).sort()
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.md'))
+    .sort()
 }
 
 describe('docs page SEO frontmatter', () => {

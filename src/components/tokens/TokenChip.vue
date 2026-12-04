@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import type { Morpheme } from '@libraz/suzume'
 import { computed } from 'vue'
 import { useI18n } from '@/composables/useI18n'
-import type { Morpheme } from '@libraz/suzume'
 import { posCategory, tokenOrigin, tokenOriginLabel } from './tokenOrigin'
 
 const props = withDefaults(defineProps<{ morpheme: Morpheme; showOrigin?: boolean }>(), {

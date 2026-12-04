@@ -9,15 +9,23 @@
     "build:og": "node scripts/generate-og-image.mjs",
     "preview": "vitepress preview",
     "update:wasm-meta": "node scripts/update-wasm-meta.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "typecheck": "vue-tsc --noEmit"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
     "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^26.6.11",
     "opentype.js": "^2.0.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vite": "^8.4.1",
     "vitepress": "^1.6.4",
     "vitest": "^5.1.2",
-    "vue": "^3.5.47"
+    "vue": "^3.5.47",
+    "vue-tsc": "^3.3.14"
   },
   "packageManager": "yarn@4.19.0",
   "dependencies": {

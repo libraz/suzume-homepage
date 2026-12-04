@@ -1,6 +1,6 @@
-import type { Component } from 'vue'
 import type { Theme } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
+import type { Component } from 'vue'
 import Layout from './Layout.vue'
 import './custom.css'
 
@@ -8,7 +8,7 @@ import './custom.css'
 // without an import.
 const components = import.meta.glob<Component>('@/components/**/*.vue', {
   eager: true,
-  import: 'default'
+  import: 'default',
 })
 
 export default {
@@ -18,5 +18,5 @@ export default {
     for (const [path, component] of Object.entries(components)) {
       app.component(path.slice(path.lastIndexOf('/') + 1, -'.vue'.length), component)
     }
-  }
+  },
 } satisfies Theme

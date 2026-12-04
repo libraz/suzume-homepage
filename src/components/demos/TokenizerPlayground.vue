@@ -1,15 +1,24 @@
 <script setup lang="ts">
+import {
+  type Morpheme,
+  Suzume,
+  type SuzumeOptions,
+  version as suzumeVersion,
+  type Tag,
+} from '@libraz/suzume'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { modeSampleText, playgroundSampleTexts } from '@/data/demoSamples'
-import { Suzume, type Morpheme, type SuzumeOptions, type Tag, version as suzumeVersion } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
 import TokenChip from '../tokens/TokenChip.vue'
 import TokenOriginLegend from '../tokens/TokenOriginLegend.vue'
 
 type AnalysisMode = NonNullable<SuzumeOptions['mode']>
 
-const props = defineProps<{ initialText?: string; initialMode?: AnalysisMode }>()
+const props = defineProps<{
+  initialText?: string
+  initialMode?: AnalysisMode
+}>()
 
 const { isJa } = useI18n()
 
@@ -33,12 +42,14 @@ const examples = computed(() => [
 ])
 
 const modes: AnalysisMode[] = ['normal', 'search', 'split']
-const mode = ref<AnalysisMode>(props.initialMode && modes.includes(props.initialMode) ? props.initialMode : 'normal')
+const mode = ref<AnalysisMode>(
+  props.initialMode && modes.includes(props.initialMode) ? props.initialMode : 'normal'
+)
 const mergeCompounds = ref(false)
 
 const input = ref(props.initialText ?? examples.value[0].text)
-const morphemes = ref<Morpheme[]>([])
-const tags = ref<Tag[]>([])
+const morphemes = ref<readonly Morpheme[]>([])
+const tags = ref<readonly Tag[]>([])
 const loading = ref(true)
 const error = ref('')
 const version = ref('')
@@ -120,7 +131,11 @@ watch(mergeCompounds, async (value) => {
   if (!suzume) return
   const current = ++generation
   try {
-    const next = await Suzume.create({ wasmPath: SUZUME_WASM_URL, mode: mode.value, mergeCompounds: value })
+    const next = await Suzume.create({
+      wasmPath: SUZUME_WASM_URL,
+      mode: mode.value,
+      mergeCompounds: value,
+    })
     if (current !== generation) {
       next.destroy()
       return
@@ -138,7 +153,11 @@ watch(mergeCompounds, async (value) => {
 onMounted(async () => {
   try {
     const startedAt = performance.now()
-    suzume = await Suzume.create({ wasmPath: SUZUME_WASM_URL, mode: mode.value, mergeCompounds: mergeCompounds.value })
+    suzume = await Suzume.create({
+      wasmPath: SUZUME_WASM_URL,
+      mode: mode.value,
+      mergeCompounds: mergeCompounds.value,
+    })
     initMs.value = performance.now() - startedAt
     version.value = await suzumeVersion({ wasmPath: SUZUME_WASM_URL })
     loading.value = false
@@ -164,7 +183,9 @@ const label = computed(() => ({
   input: isJa() ? '入力' : 'Input',
   tokens: isJa() ? 'トークン' : 'Tokens',
   mode: isJa() ? '解析モード' : 'Mode',
-  mergeCompounds: isJa() ? '連続する名詞を結合（mergeCompounds）' : 'Merge noun compounds (mergeCompounds)',
+  mergeCompounds: isJa()
+    ? '連続する名詞を結合（mergeCompounds）'
+    : 'Merge noun compounds (mergeCompounds)',
   tags: isJa() ? '抽出タグ' : 'Extracted tags',
   loading: isJa() ? 'WASM を読み込み中...' : 'Loading WASM...',
   version: isJa() ? '実行中' : 'Running',
@@ -176,10 +197,11 @@ const label = computed(() => ({
     : 'Measured on this device just now — not a number from a table.',
 }))
 
-const formattedThroughput = computed(() =>
-  `${Math.round(tokensPerSecond.value).toLocaleString(isJa() ? 'ja-JP' : 'en-US')} ${
-    isJa() ? 'トークン/秒' : 'tokens/sec'
-  }`,
+const formattedThroughput = computed(
+  () =>
+    `${Math.round(tokensPerSecond.value).toLocaleString(isJa() ? 'ja-JP' : 'en-US')} ${
+      isJa() ? 'トークン/秒' : 'tokens/sec'
+    }`
 )
 </script>
 
