@@ -4,8 +4,8 @@ import { useI18n } from '@/composables/useI18n'
 import { modeSampleText, playgroundSampleTexts } from '@/data/demoSamples'
 import { Suzume, type Morpheme, type SuzumeOptions, type Tag, version as suzumeVersion } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
-import TokenChip from './TokenChip.vue'
-import TokenOriginLegend from './TokenOriginLegend.vue'
+import TokenChip from '../tokens/TokenChip.vue'
+import TokenOriginLegend from '../tokens/TokenOriginLegend.vue'
 
 type AnalysisMode = NonNullable<SuzumeOptions['mode']>
 

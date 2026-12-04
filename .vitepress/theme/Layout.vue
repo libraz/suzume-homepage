@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DefaultTheme from 'vitepress/theme'
-import FigureDefs from '@/components/FigureDefs.vue'
+import FigureDefs from '@/components/diagrams/FigureDefs.vue'
 
 const { Layout } = DefaultTheme
 </script>

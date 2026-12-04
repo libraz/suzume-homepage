@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from '@/composables/useI18n'
 import { Suzume, SuzumeError, type AnalysisResult } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
-import TokenChip from './TokenChip.vue'
+import TokenChip from '../tokens/TokenChip.vue'
 
 const { isJa } = useI18n()
 

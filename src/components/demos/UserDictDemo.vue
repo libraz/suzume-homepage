@@ -4,8 +4,8 @@ import { useI18n } from '@/composables/useI18n'
 import { userDictSampleSource, userDictSampleText } from '@/data/demoSamples'
 import { Suzume, SuzumeError, type Morpheme } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
-import TokenChip from './TokenChip.vue'
-import TokenOriginLegend from './TokenOriginLegend.vue'
+import TokenChip from '../tokens/TokenChip.vue'
+import TokenOriginLegend from '../tokens/TokenOriginLegend.vue'
 
 const props = defineProps<{ initialSource?: string; initialText?: string }>()
 

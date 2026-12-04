@@ -4,7 +4,7 @@ import { useI18n } from '@/composables/useI18n'
 import { typewriterSampleTexts } from '@/data/demoSamples'
 import { Suzume, type Morpheme } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
-import TokenChip from './TokenChip.vue'
+import TokenChip from '../tokens/TokenChip.vue'
 
 const { t } = useI18n()
 

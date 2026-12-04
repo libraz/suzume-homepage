@@ -4,8 +4,8 @@ import { useI18n } from '@/composables/useI18n'
 import { analysisSampleTexts, baseFormSampleTexts, tagSampleTexts } from '@/data/demoSamples'
 import { Suzume, type Morpheme, type Tag } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
-import TokenChip from './TokenChip.vue'
-import { posCategory } from './tokenOrigin'
+import TokenChip from '../tokens/TokenChip.vue'
+import { posCategory } from '../tokens/tokenOrigin'
 
 const { t, isJa } = useI18n()
 

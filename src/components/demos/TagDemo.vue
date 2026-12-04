@@ -4,7 +4,7 @@ import { useI18n } from '@/composables/useI18n'
 import { tagSampleTexts } from '@/data/demoSamples'
 import { Suzume, SuzumeError, type Morpheme, type Tag, type TagOptions, type TagPosLabel } from '@libraz/suzume'
 import { SUZUME_WASM_URL } from '@/wasm/runtime'
-import TokenChip from './TokenChip.vue'
+import TokenChip from '../tokens/TokenChip.vue'
 
 const { isJa } = useI18n()
 
